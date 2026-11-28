@@ -31,6 +31,9 @@ class FakeHarness:
     def holders(self, obj_id):
         return sorted(self.cluster.holders(obj_id))
 
+    def corrupt(self, store, obj_id):
+        self.cluster.corrupt(store, obj_id)
+
     def close(self):
         pass
 
@@ -66,6 +69,12 @@ class RayHarness:
             ):
                 found.append(name)
         return sorted(found)
+
+    def corrupt(self, store, obj_id):
+        """Flip a byte of the store's file, as a failing disk would."""
+        path = self.config.data_dir / store / "objects" / obj_id
+        data = path.read_bytes()
+        path.write_bytes(bytes([data[0] ^ 0xFF]) + data[1:])
 
     def close(self):
         self.cluster.close()
@@ -175,3 +184,36 @@ def test_scatter_reports_answers_and_unreachable_stores(harness):
 def test_scatter_only_accepts_store_queries(harness):
     with pytest.raises(Invalid):
         harness.cluster.scatter("delete_if_older", "0" * 64, 0, deadline=soon(), op_id="op-x")
+
+
+# --- get_traced -----------------------------------------------------------------
+
+
+def test_get_traced_from_the_preferred_store(harness):
+    obj_id, data = obj("traced")
+    harness.cluster.put(obj_id, data, deadline=soon(), op_id="op-put")
+    got, trace = harness.cluster.get_traced(obj_id, deadline=soon(), op_id="op-get")
+    preferred = placement_order(obj_id, harness.cluster.stores)[0]
+    assert got == data
+    assert (trace.store, trace.preferred, trace.reason) == (preferred, preferred, None)
+
+
+def test_get_traced_when_the_preferred_store_is_down(harness):
+    obj_id, data = obj("traced, preferred down")
+    harness.cluster.put(obj_id, data, deadline=soon(), op_id="op-put")
+    order = placement_order(obj_id, harness.cluster.stores)
+    harness.take_down(order[0])
+    got, trace = harness.cluster.get_traced(obj_id, deadline=soon(), op_id="op-get")
+    assert got == data
+    assert trace.preferred == order[0] and trace.store in order[1:3]
+    assert trace.reason in ("error", "suspect")
+
+
+def test_get_traced_skips_a_damaged_copy(harness):
+    obj_id, data = obj("traced, damaged copy")
+    harness.cluster.put(obj_id, data, deadline=soon(), op_id="op-put")
+    order = placement_order(obj_id, harness.cluster.stores)
+    harness.corrupt(order[0], obj_id)
+    got, trace = harness.cluster.get_traced(obj_id, deadline=soon(), op_id="op-get")
+    assert got == data
+    assert (trace.store, trace.reason) == (order[1], "corrupt")

@@ -32,6 +32,22 @@ class Scattered:
     unreachable: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class ReadTrace:
+    """Who delivered an object, and why it was not the preferred store.
+
+    ``preferred`` is the first store of the object's placement order.
+    ``reason`` is None when it delivered; otherwise "suspect" (it was skipped
+    because it is under suspicion), "error" (it failed, timed out, was down or
+    did not have the object), "corrupt" (its copy was damaged) or "hedged"
+    (a duplicate request to another store answered first).
+    """
+
+    store: str
+    preferred: str
+    reason: str | None
+
+
 class Cluster(Protocol):
     stores: tuple[str, ...]
     """Logical names of every store (S of them), from static configuration."""
@@ -67,6 +83,13 @@ class Cluster(Protocol):
         corrupt copies. Raises ``NotFound`` only when no store has it and
         fewer than N stores were unreachable, so the absence is certain;
         otherwise ``Unavailable``.
+        """
+        ...
+
+    def get_traced(self, obj_id: str, *, deadline: float, op_id: str) -> tuple[bytes, ReadTrace]:
+        """``get``, also reporting which store delivered the object and why it
+        was not the preferred one. Same errors as ``get``. Playback turns the
+        trace into ``source_switch`` events.
         """
         ...
 

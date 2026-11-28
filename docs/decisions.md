@@ -560,6 +560,8 @@ El requisito central es mantener un servicio útil durante la reproducción aunq
 4. **Modo sin altavoces:** mismo reloj y misma medición, pero las muestras se descartan. Sirve para experimentos automáticos.
 5. **Verificación:** cada segmento entregado ha pasado la comprobación de su hash, y al terminar se comprueba que se entregaron todos los del manifiesto, en orden y sin repetir.
 
+Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería. La salida de audio es `sounddevice` (PortAudio): la tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes.
+
 ---
 
 ## Cuánto audio se pide por adelantado
@@ -672,8 +674,9 @@ Cuando una réplica falla hay que decidir cuánto insistir y cómo, sin entregar
 2. **Otras réplicas:** si fallan las dos primeras, el cliente sigue bajando por el orden de colocación.
 3. **Reintentos:** si todas fallan, reintenta con espera exponencial y variación aleatoria mientras quede audio en el búfer.
 4. **Corte:** si el búfer se vacía, la reproducción se pausa, el corte se registra y se reanuda en cuanto llega el fragmento.
-5. **Límite total:** si pasan `DTN_GIVE_UP_SECONDS` sin conseguir el fragmento, la reproducción termina con `Unavailable`.
-6. **Nunca se salta un fragmento.**
+5. **Límite total:** si pasan `DTN_GIVE_UP_SECONDS` sin conseguir el fragmento, la reproducción termina con `Unavailable`. Cada intento dura como mucho 5 s, para que una lectura atascada en almacenes que no responden se repita cuando vuelvan.
+6. **Fragmento perdido:** si la lectura responde `NotFound` (ningún almacén lo tiene y respondieron suficientes para afirmarlo; ver «Cuándo se responde «no existe» y cuándo «no disponible»»), la reproducción termina enseguida con `NotFound`. Esperar no puede arreglarlo, y esperar `DTN_GIVE_UP_SECONDS` solo retrasaría el error.
+7. **Nunca se salta un fragmento.**
 
 Reintentar una lectura es seguro: leer es idempotente, así que una petición repetida o una respuesta tardía no duplica ningún efecto. Las respuestas tardías se descartan.
 
@@ -690,6 +693,7 @@ Con peticiones duplicadas, el cambio de fuente cuesta del orden de d (decenas de
 | Corrección | El audio entregado al decodificador es idéntico byte a byte a la versión guardada al subir, o la reproducción termina con un error. Nunca se entrega un fragmento corrupto ni se salta uno. |
 | Objetivo | Con como mucho 2 almacenes caídos, la reproducción no tiene cortes, siempre que se cumpla la condición anterior. |
 | Límite | Si ninguna réplica de un fragmento responde durante `DTN_GIVE_UP_SECONDS`, la reproducción termina con `Unavailable`. |
+| Límite | Si un fragmento no existe en ningún almacén, la reproducción termina enseguida con `NotFound`. |
 
 ---
 
@@ -891,10 +895,12 @@ Biblioteca del cliente:
 | `upload(file, metadata)` | Identificador de la pista | `Invalid`; `Conflict` si la pista está retirada; `Unavailable`, con resultado incierto |
 | `search(query)` | Pistas encontradas, si el resultado es completo y qué almacenes no respondieron | — |
 | `list()` | Igual que `search` | — |
-| `play(track_id)` | Una sesión de reproducción, con sus métricas de cortes | `NotFound`, `Unavailable` |
+| `play(track_id)` | Una sesión de reproducción, con sus eventos, su estado y sus métricas de cortes | `Invalid`, `NotFound`, `Unavailable` |
 | `withdraw(track_id, reason)` | — | `NotFound`, `Unavailable` |
 
 **Resultado completo:** una búsqueda es completa si los almacenes que no respondieron son menos de N. Así, cada manifiesto tiene al menos una réplica entre los que sí respondieron, y el cliente puede afirmarlo sin consultar nada más. El comportamiento con almacenes inaccesibles queda así expresado en la propia interfaz.
+
+Entre la biblioteca y el almacenamiento replicado hay una frontera, la interfaz `Cluster` (`prototype/dtn/cluster.py`): `put`, `put_everywhere`, `get`, `get_traced` y `scatter`. `get_traced` es `get` diciendo además qué almacén entregó el objeto y por qué no fue el preferido (sospechoso, error, copia dañada o petición duplicada más rápida); la reproducción lo convierte en eventos `source_switch`. Hay dos implementaciones, la de Ray y una en memoria para las pruebas, y la misma batería de pruebas comprueba las dos.
 
 Interfaz interna de cada almacén: `put(id, data)`, `get(id)`, `inventory()`, `search(query)`, `tombstones(track_id, original)`, `delete_if_older(id, seconds)` y `ping()`. Las dos penúltimas salen de «Cómo encuentra el cliente la lápida de una pista» y «Cómo borra un almacén un objeto sin uso». La especificación de cada una está en [`contract.md`](contract.md).
 

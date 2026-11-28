@@ -1,0 +1,289 @@
+"""Playback against the in-memory cluster (issue #11, contract § 3.3).
+
+The output clock runs faster than real time (``HeadlessOutput(speed=...)``)
+so the tests take seconds; every timing in the engine is relative to it except
+``give_up_seconds``, which stays in real seconds.
+"""
+
+import hashlib
+import itertools
+import shutil
+import subprocess
+import threading
+import time
+
+import pytest
+
+from dtn.client import Client
+from dtn.config import ClientConfig
+from dtn.errors import Invalid, NotFound, Unavailable
+from dtn.fake_cluster import FakeCluster
+from dtn.objects import decode_object
+from dtn.placement import placement_order
+from dtn.playback import HeadlessOutput
+
+pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+
+FAR = 1e18
+
+
+@pytest.fixture(scope="module")
+def tone(tmp_path_factory):
+    """40 s of audio: longer than the 16 s window, so reads keep happening while it plays."""
+    path = tmp_path_factory.mktemp("audio") / "tone.flac"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=40",
+                    str(path)], check=True)
+    return path
+
+
+@pytest.fixture
+def cluster():
+    return FakeCluster()
+
+
+def client_for(cluster, **config):
+    return Client(cluster, ClientConfig(**config))
+
+
+@pytest.fixture
+def track(cluster, tone):
+    return client_for(cluster).upload(tone, {"title": "Tono", "artist": "Prueba", "license": "CC0-1.0"})
+
+
+def manifest_of(cluster, track_id):
+    return decode_object(cluster.get(track_id, deadline=FAR, op_id="t"))
+
+
+def stored_digest(cluster, track_id):
+    m = manifest_of(cluster, track_id)
+    h = hashlib.sha256(cluster.get(m.init, deadline=FAR, op_id="t"))
+    for s in m.segments:
+        h.update(cluster.get(s.id, deadline=FAR, op_id="t"))
+    return h.hexdigest()
+
+
+def play(cluster, track_id, *, speed=8, **config):
+    session = client_for(cluster, **config).open_playback(track_id, output=HeadlessOutput(speed=speed))
+    seen = []
+    session.subscribe(seen.append)
+    session.start()
+    return session, seen
+
+
+def kinds(events):
+    return [e.kind for e in events]
+
+
+# --- normal playback -----------------------------------------------------------
+
+
+def test_plays_to_the_end_byte_identical(cluster, track):
+    session, seen = play(cluster, track)
+    summary = session.wait(60)
+    assert summary.outcome == "finished"
+    assert kinds(seen) == ["started", "finished"]
+    assert summary.stalls == 0 and summary.source_switches == 0
+    total = len(manifest_of(cluster, track).segments)
+    assert summary.segments_delivered == summary.segments_total == total
+    assert session.delivered_digest == stored_digest(cluster, track)
+    assert sum(summary.segments_by_store.values()) == total
+
+
+def test_events_carry_time_segment_and_op_id(cluster, track):
+    session, seen = play(cluster, track)
+    session.wait(60)
+    started = seen[0]
+    assert started.kind == "started" and started.segment == 0 and started.op_id == session.op_id
+    assert started.data["withdrawal_checked"] is True and started.data["time_to_start"] >= 0
+    assert [e.t for e in seen] == sorted(e.t for e in seen)
+    assert seen == session.events  # subscribers see exactly the session's events, in order
+
+
+def test_starts_after_the_preroll(cluster, track):
+    session, _ = play(cluster, track)
+    summary = session.wait(60)
+    assert summary.time_to_start is not None and summary.time_to_start < 5
+
+
+# --- failures -------------------------------------------------------------------
+
+
+def test_preferred_store_down_from_the_start_switches_without_stalls(cluster, track):
+    m = manifest_of(cluster, track)
+    busiest = max(cluster.stores, key=lambda s: sum(placement_order(x.id, cluster.stores)[0] == s for x in m.segments))
+    cluster.down(busiest)
+    session, seen = play(cluster, track)
+    summary = session.wait(60)
+    switches = [e for e in seen if e.kind == "source_switch"]
+    assert summary.outcome == "finished" and summary.stalls == 0
+    assert switches and all(e.data["preferred"] == busiest and e.data["reason"] == "error" for e in switches)
+    assert busiest not in summary.segments_by_store
+    assert session.delivered_digest == stored_digest(cluster, track)
+
+
+def test_preferred_store_lost_while_playing_switches_without_stalls(cluster, track):
+    m = manifest_of(cluster, track)
+    late = m.segments[15:]  # requested well after playback starts
+    busiest = max(cluster.stores, key=lambda s: sum(placement_order(x.id, cluster.stores)[0] == s for x in late))
+    session, seen = play(cluster, track, speed=4)
+    while not session.events:
+        time.sleep(0.01)
+    cluster.down(busiest)  # the store dies a moment after playback starts
+    summary = session.wait(60)
+    assert summary.outcome == "finished" and summary.stalls == 0
+    assert any(e.kind == "source_switch" and e.data["preferred"] == busiest for e in seen)
+
+
+def test_two_stores_down_from_the_start_play_without_stalls(cluster, track):
+    cluster.down("store-1", "store-4")
+    session, _ = play(cluster, track)
+    summary = session.wait(60)
+    assert summary.outcome == "finished" and summary.stalls == 0
+    assert session.delivered_digest == stored_digest(cluster, track)
+
+
+def test_damaged_copy_is_skipped_and_audio_stays_correct(cluster, track):
+    m = manifest_of(cluster, track)
+    seg = m.segments[3]
+    preferred = placement_order(seg.id, cluster.stores)[0]
+    cluster.corrupt(preferred, seg.id)
+    session, seen = play(cluster, track)
+    summary = session.wait(60)
+    assert summary.outcome == "finished"
+    assert any(e.kind == "source_switch" and e.segment == 3 and e.data["reason"] == "corrupt" for e in seen)
+    assert session.delivered_digest == stored_digest(cluster, track)
+
+
+def outage(cluster, after, seconds):
+    """Every store down from ``after`` to ``after + seconds`` (wall clock)."""
+
+    def run():
+        time.sleep(after)
+        cluster.down(*cluster.stores)
+        time.sleep(seconds)
+        cluster.up(*cluster.stores)
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+def test_outage_shorter_than_the_buffer_does_not_stall(cluster, track):
+    # At speed 2, the 16 s window is 8 s of wall clock; a 1 s outage fits easily.
+    session, _ = play(cluster, track, speed=2)
+    while not session.events:
+        time.sleep(0.01)
+    outage(cluster, after=0.5, seconds=1.0)
+    summary = session.wait(60)
+    assert summary.outcome == "finished" and summary.stalls == 0
+    assert session.delivered_digest == stored_digest(cluster, track)
+
+
+def test_outage_longer_than_the_buffer_stalls_and_resumes_without_skipping(cluster, track):
+    # At speed 8 the window is 2 s of wall clock; a 4 s outage empties it.
+    session, seen = play(cluster, track, speed=8)
+    while not session.events:
+        time.sleep(0.01)
+    outage(cluster, after=0.2, seconds=4.0)
+    summary = session.wait(60)
+    ks = kinds(seen)
+    assert summary.outcome == "finished"
+    assert "stall_start" in ks and "stall_end" in ks and ks.index("stall_start") < ks.index("stall_end")
+    assert summary.stalls >= 1 and summary.stall_seconds > 0.5
+    assert session.delivered_digest == stored_digest(cluster, track)  # nothing skipped
+
+
+def test_outage_longer_than_give_up_fails(cluster, track):
+    session, seen = play(cluster, track, speed=8, give_up_seconds=1.5)
+    while not session.events:
+        time.sleep(0.01)
+    cluster.down(*cluster.stores)
+    summary = session.wait(60)
+    assert summary.outcome == "failed" and summary.error == "Unavailable"
+    assert seen[-1].kind == "failed" and seen[-1].data["error"] == "Unavailable"
+
+
+def test_lost_segment_fails_at_once(cluster, track):
+    m = manifest_of(cluster, track)
+    cluster.remove(m.segments[2].id)
+    started = time.monotonic()
+    session, seen = play(cluster, track)  # give_up_seconds stays 30
+    summary = session.wait(60)
+    assert summary.outcome == "failed" and summary.error == "NotFound"
+    assert time.monotonic() - started < 5
+    assert "segment 2" in summary.message
+
+
+# --- start ----------------------------------------------------------------------
+
+
+def test_withdrawn_track_is_not_found_without_playing(cluster, track):
+    client = client_for(cluster)
+    client.withdraw(track, "sin licencia")
+    with pytest.raises(NotFound) as info:
+        client.open_playback(track, output=HeadlessOutput())
+    assert info.value.withdrawn is True
+
+
+def test_with_n_stores_down_it_plays_without_checking_the_withdrawal(cluster, track):
+    m = manifest_of(cluster, track)
+    needed = [track, m.init, *(s.id for s in m.segments)]
+    # Three stores down, chosen so that every object of the track keeps a replica.
+    for down in itertools.combinations(cluster.stores, 3):
+        if all(set(cluster.holders(x)) - set(down) for x in needed):
+            break
+    else:
+        pytest.skip("every choice of three stores loses some object of this track")
+    cluster.down(*down)
+    session, seen = play(cluster, track)
+    summary = session.wait(60)
+    assert summary.outcome == "finished" and summary.withdrawal_checked is False
+    [started] = [e for e in seen if e.kind == "started"]  # reads may switch source before it
+    assert started.data["withdrawal_checked"] is False
+
+
+def test_start_errors(cluster, track):
+    client = client_for(cluster)
+    with pytest.raises(Invalid):
+        client.open_playback("not-an-id", output=HeadlessOutput())
+    with pytest.raises(NotFound):
+        client.open_playback("f" * 64, output=HeadlessOutput())
+    cluster.down("store-1", "store-2", "store-3")
+    with pytest.raises(Unavailable):
+        client.open_playback("f" * 64, output=HeadlessOutput())
+
+
+# --- stop -----------------------------------------------------------------------
+
+
+def test_stop_ends_the_session_and_releases_the_decoder(cluster, track):
+    session, seen = play(cluster, track, speed=1)
+    while not session.events:
+        time.sleep(0.01)
+    time.sleep(0.3)
+    session.stop()
+    summary = session.wait(10)
+    assert summary.outcome == "stopped" and seen[-1].kind == "stopped"
+    assert session._decoder.poll() is not None  # ffmpeg is gone
+    assert summary.segments_delivered < summary.segments_total
+
+
+def test_status_reports_position_and_buffer(cluster, track):
+    session, _ = play(cluster, track, speed=2)
+    while session.status()["state"] != "playing":
+        time.sleep(0.01)
+    time.sleep(1.0)
+    first = session.status()
+    time.sleep(0.5)
+    second = session.status()
+    assert second["position_seconds"] > first["position_seconds"] > 0
+    # The window keeps at most 16 s of audio (plus the segment that crosses it) ahead.
+    assert 0 < first["buffered_seconds"] <= 16 + 2
+    assert first["duration_seconds"] == pytest.approx(40, abs=0.1)
+    session.stop()
+    assert session.wait(10).outcome == "stopped"
+    assert session.status()["state"] == "stopped"
+
+
+def test_stop_before_start(cluster, track):
+    session = client_for(cluster).open_playback(track, output=HeadlessOutput())
+    session.stop()
+    assert session.wait(5).outcome == "stopped"

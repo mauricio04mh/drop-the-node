@@ -80,9 +80,52 @@ def test_errors_in_json(run):
     assert code == 3 and doc["error"] == "NotFound" and doc["op_id"]
 
 
-def test_play_is_declared_but_not_implemented(run):
-    code, _, err = run("play", "f" * 64)
-    assert code == 1 and "not implemented" in err
+@pytest.fixture
+def real_track(cluster, tmp_path):
+    """3 s of real audio: play needs bytes that ffmpeg can decode."""
+    import shutil
+    import subprocess
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg is not installed")
+    path = tmp_path / "tone.flac"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=duration=3", str(path)],
+                   check=True)
+    return Client(cluster).upload(path, {"title": "Tono", "artist": "Ana", "license": "CC0-1.0"})
+
+
+def test_play_headless_prints_events_and_summary(run, real_track):
+    code, out, _ = run("play", real_track, "--headless")
+    lines = out.strip().splitlines()
+    assert code == 0
+    assert "started" in lines[0] and "finished" in lines[-2]
+    assert lines[-1].startswith("finished: 2/2 segments, 0 stalls")
+
+
+def test_play_json_is_one_event_per_line(run, real_track):
+    code, out, _ = run("--json", "play", real_track, "--headless")
+    docs = [json.loads(line) for line in out.strip().splitlines()]
+    assert code == 0
+    assert [d.get("event") for d in docs[:-1]] == ["started", "finished"]
+    assert docs[-1]["summary"]["outcome"] == "finished" and docs[-1]["summary"]["stalls"] == 0
+    assert {d["op_id"] for d in docs[:-1]} == {docs[-1]["summary"]["op_id"]}
+
+
+def test_play_exit_codes(run, cluster, real_track):
+    assert run("play", "not-an-id", "--headless")[0] == 2
+    assert run("play", "f" * 64, "--headless")[0] == 3
+    assert run("withdraw", real_track, "--reason", "no license")[0] == 0
+    code, _, err = run("play", real_track, "--headless")
+    assert code == 3 and "withdrawn" in err
+
+
+def test_play_of_a_lost_segment_fails_with_its_code(run, cluster, real_track):
+    from dtn.objects import decode_object
+
+    manifest = decode_object(cluster.get(real_track, deadline=1e18, op_id="t"))
+    cluster.remove(manifest.segments[1].id)
+    code, out, err = run("play", real_track, "--headless")
+    assert code == 3 and "failed" in out and "is lost" in err
 
 
 def test_without_a_ray_cluster_the_command_says_what_to_start(monkeypatch):
