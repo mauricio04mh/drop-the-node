@@ -312,7 +312,13 @@ class Client:
         One valid tombstone from any store is enough. Its absence only counts
         when fewer than N stores were unreachable (decision «Cómo encuentra el
         cliente la lápida de una pista»).
+
+        It waits as long as a search, ``search_timeout_ms``, never the whole
+        operation: a store that hangs, unlike one that crashed, never answers,
+        and would otherwise hold an upload, a withdrawal or the start of a
+        playback until the operation's own deadline.
         """
+        deadline = min(deadline, time.monotonic() + self.config.search_timeout_ms / 1000)
         gathered = self.cluster.scatter("tombstones", track_id, original, deadline=deadline, op_id=op_id)
         found = [
             t

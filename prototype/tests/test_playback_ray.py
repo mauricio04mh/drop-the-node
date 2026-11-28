@@ -194,3 +194,19 @@ def test_lost_segment_fails_at_once(stores, track):
     summary = session.wait(120)
     assert summary.outcome == "failed" and summary.error == "NotFound"
     assert time.monotonic() - started < 10  # far below give_up_seconds (30)
+
+
+def test_a_hung_store_does_not_delay_the_start(stores, track):
+    """SIGSTOP freezes a store without killing it, like a network partition:
+    Ray cannot tell, and calls to it never answer. Before the fix the
+    tombstone lookup waited for it until the give-up deadline, and playback
+    started after 30 s."""
+    pid = ray.get(stores.handles["store-1"].process_id.remote())
+    os.kill(pid, signal.SIGSTOP)
+    try:
+        session, _ = play(stores, track)
+        summary = session.wait(120)
+    finally:
+        os.kill(pid, signal.SIGCONT)
+    assert summary.outcome == "finished" and summary.withdrawal_checked
+    assert summary.time_to_start < 10

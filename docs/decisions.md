@@ -405,6 +405,7 @@ Antes de reproducir, antes de empezar a escribir una subida y antes de retirar, 
 
 **Una consulta por identificador de pista y por archivo original, `tombstones(track_id, original)`, enviada a todos los almacenes.**
 
+- La consulta espera lo mismo que una búsqueda, `DTN_SEARCH_TIMEOUT_MS`, nunca el plazo entero de la operación. Un almacén caído responde con error enseguida, pero uno colgado (por ejemplo, separado por la red) no responde nunca: si la consulta esperase hasta el plazo de la operación, un solo almacén colgado retendría una subida hasta 600 s y el inicio de una reproducción hasta 30 s. Se comprobó congelando un almacén con `SIGSTOP`: antes de este límite la reproducción empezaba a los 30 s; con él, la subida y la retirada terminan en unos 4 s.
 - Basta con que un almacén responda con una lápida válida (su hash coincide y su `track_id` o su `original` es el pedido) para que la pista esté retirada.
 - Si ninguno la tiene, la pista solo se considera no retirada si no respondieron menos de N almacenes, con la misma regla que en «Cuándo se responde «no existe» y cuándo «no disponible»».
 - Si respondieron menos, la comprobación no es concluyente. `upload` responde `Unavailable` sin escribir nada. `play`, en cambio, empieza a reproducir y lo indica en la sesión: es el mismo riesgo que ya acepta una búsqueda con `complete = false`, y el requisito de seguir sirviendo mientras quede una fuente válida pesa más. Como las lápidas acaban en todos los almacenes (ver «Cómo se retira una pista»), solo suena una pista retirada si la retirada es tan reciente que la reparación aún no la ha copiado y, además, faltan N almacenes o más.
@@ -413,6 +414,7 @@ Antes de reproducir, antes de empezar a escribir una subida y antes de retirar, 
 |---|---|
 | Corrección | Con como mucho 2 almacenes caídos, el cliente nunca toma por vigente una pista cuya retirada se confirmó. |
 | Límite | Con 3 o más almacenes caídos, `play` puede reproducir una pista retirada, y lo indica. |
+| Límite | Un almacén que tarda más de `DTN_SEARCH_TIMEOUT_MS` en responder cuenta como no respondido. Con 3 o más así, por carga y no por caída, `upload` responde `Unavailable` y `play` lo indica, igual que si estuvieran caídos. |
 
 ---
 
@@ -560,7 +562,7 @@ El requisito central es mantener un servicio útil durante la reproducción aunq
 4. **Modo sin altavoces:** mismo reloj y misma medición, pero las muestras se descartan. Sirve para experimentos automáticos.
 5. **Verificación:** cada segmento entregado ha pasado la comprobación de su hash, y al terminar se comprueba que se entregaron todos los del manifiesto, en orden y sin repetir.
 
-Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería. La salida de audio es `sounddevice` (PortAudio): la tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes.
+Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería. La salida de audio es `sounddevice` (PortAudio): la tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes. Esa llamada de la tarjeta no puede esperar a nada: dentro de ella el reproductor no escribe en el registro ni recorre la lista de segmentos; los eventos se registran desde el hilo que los reparte. Si la salida no se puede abrir, la sesión termina con `failed` en vez de quedarse sin sonar.
 
 ---
 
@@ -1099,7 +1101,7 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_SCRUB_INTERVAL_SECONDS` | 3600 | Periodo de la comprobación de integridad en segundo plano. |
 | `DTN_GC_GRACE_SECONDS` | 86400 | Antigüedad mínima de un objeto sin uso para borrarlo. |
 | `DTN_UPLOAD_TIMEOUT_SECONDS` | 600 | Plazo total de una subida. |
-| `DTN_SEARCH_TIMEOUT_MS` | 2000 | Plazo total de una búsqueda; los almacenes que no responden antes quedan como no respondidos. |
+| `DTN_SEARCH_TIMEOUT_MS` | 2000 | Plazo total de una búsqueda y de la consulta de lápidas; los almacenes que no responden antes quedan como no respondidos. |
 | `DTN_WITHDRAW_TIMEOUT_SECONDS` | 30 | Plazo total de una retirada. |
 | `DTN_MAX_UPLOAD_SECONDS` | 1200 | Duración máxima del audio de una subida. |
 | `DTN_MAX_UPLOAD_BYTES` | 209715200 | Tamaño máximo del archivo subido (200 MB). |

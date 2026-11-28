@@ -287,3 +287,24 @@ def test_stop_before_start(cluster, track):
     session = client_for(cluster).open_playback(track, output=HeadlessOutput())
     session.stop()
     assert session.wait(5).outcome == "stopped"
+
+
+class BrokenOutput:
+    """An output that cannot open, like a machine without a sound card."""
+
+    def start(self, pull):
+        raise OSError("no default output device")
+
+    def close(self):
+        pass
+
+
+def test_an_output_that_does_not_start_fails_the_session(cluster, track):
+    session = client_for(cluster).open_playback(track, output=BrokenOutput())
+    seen = []
+    session.subscribe(seen.append)
+    session.start()
+    summary = session.wait(10)  # before the fix it stayed "playing" forever
+    assert summary.outcome == "failed" and summary.error == "Unavailable"
+    assert "audio output" in summary.message
+    assert kinds(seen)[-1] == "failed"

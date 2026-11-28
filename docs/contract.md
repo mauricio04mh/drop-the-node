@@ -204,7 +204,7 @@ La regla que separa `NotFound` de `Unavailable` es la misma que define `complete
 | `source_switch` | Un segmento se obtuvo de un almacén que no es el primero de su orden de colocación. Cada segmento tiene su propio orden, así que ningún almacén sirve la pista entera (ver «En qué almacenes se coloca cada réplica»). Incluye el almacén preferido, el que entregó el segmento y el motivo: el preferido estaba marcado como sospechoso, respondió con error, entregó datos dañados (`Corrupt`), o la petición duplicada respondió antes (ver «De qué réplica se lee»). |
 | `stall_start` / `stall_end` | **Corte**: la salida de audio necesitó muestras y no había. `stall_end` incluye la duración del corte. |
 | `finished` | Se entregaron todos los segmentos del manifiesto. |
-| `failed` | Pasaron `DTN_GIVE_UP_SECONDS` sin conseguir un segmento (`Unavailable`), o un segmento no existe en ningún almacén (`NotFound`), lo que termina la sesión enseguida (ver «Qué hace el reproductor cuando una lectura falla»). Incluye la clase del error y su mensaje. |
+| `failed` | Pasaron `DTN_GIVE_UP_SECONDS` sin conseguir un segmento (`Unavailable`), o un segmento no existe en ningún almacén (`NotFound`), lo que termina la sesión enseguida (ver «Qué hace el reproductor cuando una lectura falla»). También si la salida de audio no se puede abrir, por ejemplo sin tarjeta de sonido (`Unavailable`). Incluye la clase del error y su mensaje. |
 | `stopped` | Quien la usa la detuvo con `stop()`. |
 
 **Estado.** En cualquier momento la sesión informa de su estado (`buffering`, `playing`, `stalled` o cómo terminó), la posición de reproducción y los segundos de audio recibidos por delante de ella.

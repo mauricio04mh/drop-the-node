@@ -28,6 +28,7 @@ one dispatcher thread, so a slow subscriber never delays the audio.
 
 from __future__ import annotations
 
+import bisect
 import hashlib
 import logging
 import math
@@ -166,21 +167,35 @@ class SoundDeviceOutput:
             ) from None
         self._sd = sounddevice
         self._stream = None
+        self._closed = False
+        # start() runs in its own thread and close() in another; a session can
+        # end before the card opens, and then the card must not open at all.
+        self._lock = threading.Lock()
 
     def start(self, pull: Pull) -> None:
         def callback(outdata, frames, _time, _status):
             outdata[:] = pull(frames)
 
-        self._stream = self._sd.RawOutputStream(
-            samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=BLOCK_FRAMES, callback=callback
-        )
-        self._stream.start()
+        with self._lock:
+            if self._closed:
+                return
+            stream = self._sd.RawOutputStream(
+                samplerate=SAMPLE_RATE, channels=CHANNELS, dtype="int16", blocksize=BLOCK_FRAMES, callback=callback
+            )
+            try:
+                stream.start()
+            except BaseException:
+                stream.close()
+                raise
+            self._stream = stream
 
     def close(self) -> None:
-        if self._stream is not None:
-            self._stream.stop()
-            self._stream.close()
-            self._stream = None
+        with self._lock:
+            self._closed = True
+            stream, self._stream = self._stream, None
+        if stream is not None:
+            stream.stop()
+            stream.close()
 
 
 # ---------------------------------------------------------------------------
@@ -233,7 +248,6 @@ class PlaybackSession:
         # Output state (under _cond)
         self._playing = False
         self._stalled_at: float | None = None
-        self._finished = False
 
         self._events: list[PlaybackEvent] = []
         self._subscribers: list[Callable[[PlaybackEvent], None]] = []
@@ -252,7 +266,6 @@ class PlaybackSession:
         self._delivered: list[str] = []
         self._digest = hashlib.sha256()
         self._decoder: subprocess.Popen | None = None
-        self._threads: list[threading.Thread] = []
         self._dispatcher = threading.Thread(target=self._dispatch, name="playback-events", daemon=True)
         self._started = False
 
@@ -288,9 +301,7 @@ class PlaybackSession:
         )
         for target, name in ((self._fetch_loop, "playback-fetch"), (self._feed_loop, "playback-feed"),
                              (self._read_pcm, "playback-decode")):
-            t = threading.Thread(target=target, name=name, daemon=True)
-            t.start()
-            self._threads.append(t)
+            threading.Thread(target=target, name=name, daemon=True).start()
         log.info("play start op=%s track=%s segments=%d withdrawal_checked=%s", self.op_id, self.track_id,
                  len(self.manifest.segments), self.withdrawal_checked)
 
@@ -376,8 +387,9 @@ class PlaybackSession:
         event = PlaybackEvent(kind, self._now(), segment, self.op_id, data)
         with self._events_lock:
             self._events.append(event)
+        # No logging here: _emit also runs inside the sound card's callback,
+        # which must never wait on I/O. The dispatcher logs each event.
         self._event_queue.put(event)
-        log.info("play op=%s event=%s segment=%s %s", self.op_id, kind, segment, data)
 
     def _dispatch(self) -> None:
         while True:
@@ -385,6 +397,7 @@ class PlaybackSession:
             try:
                 if event is None:
                     return
+                log.info("play op=%s event=%s segment=%s %s", self.op_id, event.kind, event.segment, event.data)
                 with self._events_lock:
                     subscribers = list(self._subscribers)
                 for callback in subscribers:
@@ -538,8 +551,16 @@ class PlaybackSession:
         # Emitting under the lock is fine: _emit only appends and queues.
         self._emit("started", 0, time_to_start=round(self._time_to_start, 3),
                    withdrawal_checked=self.withdrawal_checked)
-        threading.Thread(target=self._output.start, args=(self._pull,), name="playback-output-start",
-                         daemon=True).start()
+        threading.Thread(target=self._start_output, name="playback-output-start", daemon=True).start()
+
+    def _start_output(self) -> None:
+        """Open the output outside the lock. If it cannot open (no sound card,
+        a PortAudio error), nothing would ever pull: the session fails."""
+        try:
+            self._output.start(self._pull)
+        except Exception as exc:  # noqa: BLE001 - any failure here leaves the session silent forever
+            log.exception("op=%s starting the audio output", self.op_id)
+            self._fail(Unavailable(f"the audio output did not start: {exc}", op_id=self.op_id))
 
     def _pull(self, frames: int) -> bytes:
         need = frames * FRAME_BYTES
@@ -581,10 +602,9 @@ class PlaybackSession:
 
     def _current_segment(self) -> int:
         position_ms = self._played_frames * 1000 / SAMPLE_RATE
-        for i in range(len(self.manifest.segments)):
-            if self._starts_ms[i + 1] > position_ms:
-                return i
-        return len(self.manifest.segments) - 1
+        # Called from the sound card's callback: a binary search, not a scan.
+        index = bisect.bisect_right(self._starts_ms, position_ms) - 1
+        return min(max(index, 0), len(self.manifest.segments) - 1)
 
     # --- ending ----------------------------------------------------------------
 

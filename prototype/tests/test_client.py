@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import time
 
 import pytest
 
@@ -337,3 +338,22 @@ def test_reason_longer_than_the_text_limit_is_invalid(cluster, client, song):
     with pytest.raises(Invalid):
         client.withdraw(track_id, "x" * 201)
     client.withdraw(track_id, "x" * 200)
+
+
+def test_tombstone_lookup_waits_like_a_search_not_the_whole_operation(cluster, song):
+    """A store that hangs never answers. If the tombstone lookup waited until
+    the operation's deadline, one hung store would hold an upload (600 s), a
+    withdrawal or the start of a playback (30 s) until that deadline."""
+    client = Client(cluster, ClientConfig(search_timeout_ms=500), encoder=fake_encoder)
+    waits = []
+    scatter = cluster.scatter
+
+    def spy(method, *args, deadline, op_id):
+        if method == "tombstones":
+            waits.append(deadline - time.monotonic())
+        return scatter(method, *args, deadline=deadline, op_id=op_id)
+
+    cluster.scatter = spy
+    track_id = client.upload(song, md())
+    client.withdraw(track_id, "test")
+    assert len(waits) == 2 and all(w <= 0.5 for w in waits)
