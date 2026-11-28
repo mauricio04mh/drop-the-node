@@ -690,6 +690,8 @@ retraso de duplicación (d) + tiempo de lectura de otra réplica  <  audio en el
 
 Con peticiones duplicadas, el cambio de fuente cuesta del orden de d (decenas de milisegundos), muy por debajo de los segundos de búfer. Por tanto, la predicción es que **matar el almacén que está sirviendo una pista no produce ningún corte**.
 
+Comprobado en el experimento E1 (`docs/experiments/E1-caida-de-una-fuente.md`): con 1 o 2 almacenes caídos, reiniciados o colgados durante la reproducción, 0 cortes en 25 ejecuciones y audio idéntico byte a byte; el cambio de fuente costó entre 2 y 25 ms. Con las 3 réplicas de un segmento perdidas, la reproducción terminó con `Unavailable` a los `DTN_GIVE_UP_SECONDS`, sin saltar nada.
+
 | Tipo | Declaración |
 |---|---|
 | Corrección | El audio entregado al decodificador es idéntico byte a byte a la versión guardada al subir, o la reproducción termina con un error. Nunca se entrega un fragmento corrupto ni se salta uno. |
