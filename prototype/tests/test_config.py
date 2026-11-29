@@ -134,3 +134,24 @@ def test_every_configuration_error_is_a_config_error():
 def test_namespace_comes_from_the_environment():
     assert load_namespace({}) == "dtn"
     assert load_namespace({"DTN_RAY_NAMESPACE": "experiment"}) == "experiment"
+
+
+def test_playback_retry_and_resume_timing_comes_from_the_environment():
+    from dtn.config import load_client_config
+    c = load_client_config({"DTN_READ_ATTEMPT_SECONDS": "3", "DTN_RETRY_FIRST_MS": "50",
+                            "DTN_RETRY_MAX_MS": "500", "DTN_RESUME_SECONDS": "1"})
+    assert (c.read_attempt_seconds, c.retry_first_ms, c.retry_max_ms, c.resume_seconds) == (3, 50, 500, 1)
+    d = load_client_config({})
+    assert (d.read_attempt_seconds, d.retry_first_ms, d.retry_max_ms, d.resume_seconds) == (5, 100, 2000, 0.5)
+    for bad in ({"DTN_RETRY_FIRST_MS": "3000"}, {"DTN_RESUME_SECONDS": "20"}, {"DTN_READ_ATTEMPT_SECONDS": "0"}):
+        with pytest.raises(ConfigError):
+            load_client_config(bad)
+
+
+def test_log_file_is_read_from_the_environment():
+    from pathlib import Path
+    from dtn.config import load_log_file
+    assert load_log_file({}) == Path("logs/dtn.log")
+    assert load_log_file({"DTN_LOG_FILE": "/tmp/x.log"}) == Path("/tmp/x.log")
+    with pytest.raises(ConfigError):
+        load_log_file({"DTN_LOG_FILE": "  "})

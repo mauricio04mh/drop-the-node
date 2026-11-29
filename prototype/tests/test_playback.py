@@ -71,7 +71,8 @@ def play(cluster, track_id, *, speed=8, **config):
 
 
 def kinds(events):
-    return [e.kind for e in events]
+    """Event kinds without segment_received, which comes once per segment."""
+    return [e.kind for e in events if e.kind != "segment_received"]
 
 
 # --- normal playback -----------------------------------------------------------
@@ -92,7 +93,7 @@ def test_plays_to_the_end_byte_identical(cluster, track):
 def test_events_carry_time_segment_and_op_id(cluster, track):
     session, seen = play(cluster, track)
     session.wait(60)
-    started = seen[0]
+    started = next(e for e in seen if e.kind == "started")
     assert started.kind == "started" and started.segment == 0 and started.op_id == session.op_id
     assert started.data["withdrawal_checked"] is True and started.data["time_to_start"] >= 0
     assert [e.t for e in seen] == sorted(e.t for e in seen)
@@ -126,7 +127,7 @@ def test_preferred_store_lost_while_playing_switches_without_stalls(cluster, tra
     late = m.segments[15:]  # requested well after playback starts
     busiest = max(cluster.stores, key=lambda s: sum(placement_order(x.id, cluster.stores)[0] == s for x in late))
     session, seen = play(cluster, track, speed=4)
-    while not session.events:
+    while "started" not in kinds(session.events):
         time.sleep(0.01)
     cluster.down(busiest)  # the store dies a moment after playback starts
     summary = session.wait(60)
@@ -169,7 +170,7 @@ def outage(cluster, after, seconds):
 def test_outage_shorter_than_the_buffer_does_not_stall(cluster, track):
     # At speed 2, the 16 s window is 8 s of wall clock; a 1 s outage fits easily.
     session, _ = play(cluster, track, speed=2)
-    while not session.events:
+    while "started" not in kinds(session.events):
         time.sleep(0.01)
     outage(cluster, after=0.5, seconds=1.0)
     summary = session.wait(60)
@@ -180,7 +181,7 @@ def test_outage_shorter_than_the_buffer_does_not_stall(cluster, track):
 def test_outage_longer_than_the_buffer_stalls_and_resumes_without_skipping(cluster, track):
     # At speed 8 the window is 2 s of wall clock; a 4 s outage empties it.
     session, seen = play(cluster, track, speed=8)
-    while not session.events:
+    while "started" not in kinds(session.events):
         time.sleep(0.01)
     outage(cluster, after=0.2, seconds=4.0)
     summary = session.wait(60)
@@ -193,7 +194,7 @@ def test_outage_longer_than_the_buffer_stalls_and_resumes_without_skipping(clust
 
 def test_outage_longer_than_give_up_fails(cluster, track):
     session, seen = play(cluster, track, speed=8, give_up_seconds=1.5)
-    while not session.events:
+    while "started" not in kinds(session.events):
         time.sleep(0.01)
     cluster.down(*cluster.stores)
     summary = session.wait(60)
@@ -256,7 +257,7 @@ def test_start_errors(cluster, track):
 
 def test_stop_ends_the_session_and_releases_the_decoder(cluster, track):
     session, seen = play(cluster, track, speed=1)
-    while not session.events:
+    while "started" not in kinds(session.events):
         time.sleep(0.01)
     time.sleep(0.3)
     session.stop()
@@ -308,3 +309,79 @@ def test_an_output_that_does_not_start_fails_the_session(cluster, track):
     assert summary.outcome == "failed" and summary.error == "Unavailable"
     assert "audio output" in summary.message
     assert kinds(seen)[-1] == "failed"
+
+
+def test_every_segment_received_says_which_store_served_it(cluster, track):
+    session, seen = play(cluster, track)
+    summary = session.wait(60)
+    received = [e for e in seen if e.kind == "segment_received"]
+    assert sorted(e.segment for e in received) == list(range(summary.segments_total))
+    by_store = {}
+    for e in received:
+        assert e.data["wait_ms"] >= 0
+        by_store[e.data["store"]] = by_store.get(e.data["store"], 0) + 1
+    assert by_store == summary.segments_by_store
+
+
+def test_a_source_switch_comes_before_its_segment_received(cluster, track):
+    segment = manifest_of(cluster, track).segments[3].id
+    preferred = placement_order(segment, cluster.stores)[0]
+    cluster.down(preferred)
+    session, seen = play(cluster, track)
+    session.wait(60)
+    order = [e.kind for e in seen if e.segment == 3 and e.kind in ("source_switch", "segment_received")]
+    assert order == ["source_switch", "segment_received"]
+    assert next(e for e in seen if e.kind == "segment_received" and e.segment == 3).data["store"] != preferred
+
+
+def test_pause_freezes_the_position_and_resume_continues(cluster, track):
+    session, seen = play(cluster, track)
+    while session.status()["position_seconds"] < 4:
+        time.sleep(0.01)
+    assert session.pause() and not session.pause()
+    frozen = session.status()
+    assert frozen["state"] == "paused"
+    time.sleep(1.0)  # 8 s of audio at speed 8
+    later = session.status()
+    assert later["position_seconds"] == frozen["position_seconds"]
+    assert later["buffered_seconds"] > 0  # the buffer stays: resuming needs no wait
+    assert session.resume() and not session.resume()
+    summary = session.wait(60)
+    assert summary.outcome == "finished" and summary.stalls == 0
+    assert session.delivered_digest == stored_digest(cluster, track)
+    paused = [e for e in seen if e.kind in ("paused", "resumed")]
+    assert [e.kind for e in paused] == ["paused", "resumed"]
+    assert paused[0].data["position"] == paused[1].data["position"]
+
+
+def test_paused_time_is_not_stall_time(cluster, track):
+    """Pausing in the middle of a stall suspends it; resuming continues the same stall."""
+    session, seen = play(cluster, track)
+    while "started" not in kinds(session.events):
+        time.sleep(0.01)
+    for store in cluster.stores:
+        cluster.down(store)
+    while session.status()["state"] != "stalled":
+        time.sleep(0.01)
+    session.pause()
+    time.sleep(1.5)
+    for store in cluster.stores:
+        cluster.up(store)
+    session.resume()
+    summary = session.wait(60)
+    # After the stores come back, a segment still waiting out its backoff can
+    # cause a second, short stall: legitimate. The first one held the pause.
+    assert summary.outcome == "finished" and summary.stalls >= 1
+    starts = [e for e in seen if e.kind == "stall_start"]
+    ends = [e for e in seen if e.kind == "stall_end"]
+    assert len(starts) == len(ends) == summary.stalls
+    assert sum(e.data["duration"] for e in ends) == pytest.approx(summary.stall_seconds, abs=0.01)
+    # The first stall, on the clock, lasted its duration plus the 1.5 s paused.
+    assert ends[0].t - starts[0].t - ends[0].data["duration"] == pytest.approx(1.5, abs=0.25)
+
+
+def test_pause_and_resume_after_the_end_do_nothing(cluster, track):
+    session, _ = play(cluster, track)
+    session.stop()
+    session.wait(10)
+    assert not session.pause() and not session.resume()

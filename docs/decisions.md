@@ -49,6 +49,8 @@ La lista se puede ampliar sin afectar a ninguna otra decisión.
 - **Corrupción de datos en disco**, que se detecta y se repara.
 - **Almacenes inaccesibles** por un fallo de red o por pérdida de mensajes. Para el cliente, un almacén que no responde es indistinguible de uno caído, así que cuenta como caído: todas las garantías valen contando juntos los caídos y los inaccesibles. Dos clientes que alcanzan almacenes distintos nunca ven datos contradictorios, porque los objetos no cambian.
 
+Cada uno se puede provocar a voluntad (principio P8), con una orden de `dtn.admin` o un botón del panel web («Cómo se usa el sistema desde un navegador»): `crash` mata el proceso de un almacén (caída con recuperación); `freeze` y `resume` lo congelan y lo reanudan, de modo que sigue vivo pero no responde (inaccesible, o lento sin límite); `corrupt` daña en el disco su copia de un objeto. La lentitud moderada, un almacén que responde pero tarde, todavía no tiene forma de provocarse en el prototipo.
+
 No se toleran comportamientos maliciosos (fallos bizantinos). Todos los almacenes corren en la misma máquina, así que un fallo de la máquina los afecta a todos a la vez (fallo correlacionado).
 
 ---
@@ -558,9 +560,10 @@ El requisito central es mantener un servicio útil durante la reproducción aunq
 
 1. El cliente lanza `ffmpeg` como proceso hijo y le escribe el segmento inicial y, después, los segmentos de audio en orden. `ffmpeg` devuelve el audio decodificado (PCM).
 2. El cliente entrega el PCM a la salida de audio del sistema, a la frecuencia de muestreo de la pista.
-3. Un **corte** es el momento en que la salida de audio pide muestras y no hay. Se registra cuándo empieza y cuánto dura.
-4. **Modo sin altavoces:** mismo reloj y misma medición, pero las muestras se descartan. Sirve para experimentos automáticos.
-5. **Verificación:** cada segmento entregado ha pasado la comprobación de su hash, y al terminar se comprueba que se entregaron todos los del manifiesto, en orden y sin repetir.
+3. Un **corte** es el momento en que la salida de audio pide muestras y no hay. Se registra cuándo empieza y cuánto dura. Termina cuando vuelve a haber `DTN_RESUME_SECONDS` de audio decodificado: reanudar con lo justo para un instante provocaría otro corte enseguida.
+4. **Pausa:** mientras quien escucha tiene la sesión en pausa (`pause()`), la salida recibe silencio y la posición no avanza. Como los fragmentos se piden según la posición, la sesión deja de pedir cuando el búfer está lleno y, al reanudar, sigue sin esperar. El tiempo en pausa no es un corte.
+5. **Modo sin altavoces:** mismo reloj y misma medición, pero las muestras se descartan. Sirve para experimentos automáticos.
+6. **Verificación:** cada segmento entregado ha pasado la comprobación de su hash, y al terminar se comprueba que se entregaron todos los del manifiesto, en orden y sin repetir.
 
 Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería. La salida de audio es `sounddevice` (PortAudio): la tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes. Esa llamada de la tarjeta no puede esperar a nada: dentro de ella el reproductor no escribe en el registro ni recorre la lista de segmentos; los eventos se registran desde el hilo que los reparte. Si la salida no se puede abrir, la sesión termina con `failed` en vez de quedarse sin sonar.
 
@@ -666,17 +669,17 @@ Cuando una réplica falla hay que decidir cuánto insistir y cómo, sin entregar
 
 **Reintentar el mismo almacén sin espera:** sirve para fallos muy breves, pero si está caído multiplica la carga sin resultado.
 
-**Otra réplica, luego reintentos con espera exponencial y variación aleatoria dentro del margen del búfer, pausa si se vacía y un límite total:** aprovecha todo el margen antes de cortar, se reanuda sola y solo se rinde tras un límite declarado.
+**Otra réplica, luego reintentos con espera exponencial y variación aleatoria dentro del margen del búfer, espera si se vacía y un límite total:** aprovecha todo el margen antes de cortar, se reanuda sola y solo se rinde tras un límite declarado.
 
 ### Decisión
 
-**Otra réplica, reintentos con espera exponencial y variación aleatoria (*jitter*) dentro del margen del búfer, pausa si se vacía y límite total.**
+**Otra réplica, reintentos con espera exponencial y variación aleatoria (*jitter*) dentro del margen del búfer, espera si se vacía y límite total.**
 
 1. **Integridad:** el cliente comprueba el hash de cada fragmento recibido. Si no coincide, lo trata como `Corrupt`, marca el almacén como sospechoso y usa otra réplica.
 2. **Otras réplicas:** si fallan las dos primeras, el cliente sigue bajando por el orden de colocación.
-3. **Reintentos:** si todas fallan, reintenta con espera exponencial y variación aleatoria mientras quede audio en el búfer.
-4. **Corte:** si el búfer se vacía, la reproducción se pausa, el corte se registra y se reanuda en cuanto llega el fragmento.
-5. **Límite total:** si pasan `DTN_GIVE_UP_SECONDS` sin conseguir el fragmento, la reproducción termina con `Unavailable`. Cada intento dura como mucho 5 s, para que una lectura atascada en almacenes que no responden se repita cuando vuelvan.
+3. **Reintentos:** si todas fallan, reintenta con espera exponencial y variación aleatoria mientras quede audio en el búfer: la primera espera es `DTN_RETRY_FIRST_MS`, se duplica en cada reintento hasta `DTN_RETRY_MAX_MS`, y cada una se multiplica por un factor al azar entre 0,5 y 1 para que varios clientes no reintenten a la vez.
+4. **Corte:** si el búfer se vacía, la reproducción se detiene a esperar, el corte se registra y se reanuda sola en cuanto llega el fragmento. No es la pausa que pide el usuario (`pause()`), que no cuenta como corte.
+5. **Límite total:** si pasan `DTN_GIVE_UP_SECONDS` sin conseguir el fragmento, la reproducción termina con `Unavailable`. Cada intento dura como mucho `DTN_READ_ATTEMPT_SECONDS`, para que una lectura atascada en almacenes que no responden se repita cuando vuelvan.
 6. **Fragmento perdido:** si la lectura responde `NotFound` (ningún almacén lo tiene y respondieron suficientes para afirmarlo; ver «Cuándo se responde «no existe» y cuándo «no disponible»»), la reproducción termina enseguida con `NotFound`. Esperar no puede arreglarlo, y esperar `DTN_GIVE_UP_SECONDS` solo retrasaría el error.
 7. **Nunca se salta un fragmento.**
 
@@ -899,12 +902,12 @@ Biblioteca del cliente:
 | `upload(file, metadata)` | Identificador de la pista | `Invalid`; `Conflict` si la pista está retirada; `Unavailable`, con resultado incierto |
 | `search(query)` | Pistas encontradas, si el resultado es completo y qué almacenes no respondieron | — |
 | `list()` | Igual que `search` | — |
-| `play(track_id)` | Una sesión de reproducción, con sus eventos, su estado y sus métricas de cortes | `Invalid`, `NotFound`, `Unavailable` |
-| `withdraw(track_id, reason)` | — | `NotFound`, `Unavailable` |
+| `play(track_id)` | Una sesión de reproducción: se arranca, se pausa y reanuda, y se detiene; da sus eventos, su estado y su resumen | `Invalid`, `NotFound`, `Unavailable` |
+| `withdraw(track_id, reason)` | — | `Invalid`, `NotFound`, `Unavailable` |
 
 **Resultado completo:** una búsqueda es completa si los almacenes que no respondieron son menos de N. Así, cada manifiesto tiene al menos una réplica entre los que sí respondieron, y el cliente puede afirmarlo sin consultar nada más. El comportamiento con almacenes inaccesibles queda así expresado en la propia interfaz.
 
-Entre la biblioteca y el almacenamiento replicado hay una frontera, la interfaz `Cluster` (`prototype/dtn/cluster.py`): `put`, `put_everywhere`, `get`, `get_traced` y `scatter`. `get_traced` es `get` diciendo además qué almacén entregó el objeto y por qué no fue el preferido (sospechoso, error, copia dañada o petición duplicada más rápida); la reproducción lo convierte en eventos `source_switch`. Hay dos implementaciones, la de Ray y una en memoria para las pruebas, y la misma batería de pruebas comprueba las dos.
+Entre la biblioteca y el almacenamiento replicado hay una frontera, la interfaz `Cluster` (`prototype/dtn/cluster.py`): `put`, `put_everywhere`, `get`, `get_traced` y `scatter`. `get_traced` es `get` diciendo además qué almacén entregó el objeto y por qué no fue el preferido (sospechoso, error, copia dañada o petición duplicada más rápida); la reproducción lo convierte en eventos `segment_received` y `source_switch`. Hay dos implementaciones, la de Ray y una en memoria para las pruebas, y la misma batería de pruebas comprueba las dos.
 
 Interfaz interna de cada almacén: `put(id, data)`, `get(id)`, `inventory()`, `search(query)`, `tombstones(track_id, original)`, `delete_if_older(id, seconds)` y `ping()`. Las dos penúltimas salen de «Cómo encuentra el cliente la lápida de una pista» y «Cómo borra un almacén un objeto sin uso». La especificación de cada una está en [`contract.md`](contract.md).
 
@@ -961,14 +964,63 @@ La biblioteca del cliente es la interfaz para otro programa. Para usar el sistem
 | `dtn play TRACK_ID [--headless]` | Los eventos de la sesión, uno por línea, y un resumen al final. |
 | `dtn withdraw TRACK_ID --reason MOTIVO` | Nada si tiene éxito. |
 
-Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 1 cualquier otro final (una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. Toda orden admite `--json`.
+Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 1 cualquier otro final (una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. Toda orden admite `--json` y `-v`.
+
+**Registro.** Cada orden añade al archivo `DTN_LOG_FILE` (por defecto `logs/dtn.log`) su configuración al arrancar y cada operación con su `op_id`, que también registran los almacenes. Así se puede seguir una operación por los registros de todos los procesos (principios P6 y P7), y la salida normal queda limpia para los guiones. Con `-v`, el registro sale además por la salida de errores. El panel web escribe en el mismo archivo. Se descartaron tres alternativas: registrar siempre por la terminal, que mezcla el registro con el resultado de cada orden; registrar solo con `-v`, que incumple «la evidencia se produce por defecto» (P7); y el archivo sin `-v`, que obliga a abrir otro terminal para verlo mientras se trabaja. Si el archivo no se puede escribir, la orden avisa y sigue: perder el registro no debe impedir la operación.
 
 **Conexión con los almacenes.** Cada orden se conecta a los almacenes que están en marcha en la máquina, en el espacio de nombres `DTN_RAY_NAMESPACE`, y comprueba que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen»). Dos casos se distinguen a propósito:
 
 - **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto.
 - **Error de configuración** (un valor mal escrito, o un S o un N distintos de los de los almacenes): código 1, con la variable que falla. No es un resultado del contrato: reintentar no lo arregla, y un guion no debe confundirlo con `Unavailable`.
 
-**Eventos de una reproducción:** `started` (con el tiempo hasta empezar a sonar), `source_switch` (almacén abandonado, almacén nuevo y motivo), `stall_start` y `stall_end` (un corte y su duración), `finished` y `failed`. El resumen final da el número de cortes, su duración total, el número de cambios de fuente y los segmentos obtenidos de cada almacén. Son los datos que necesitan los experimentos.
+**Eventos de una reproducción:** `started` (con el tiempo hasta empezar a sonar), `segment_received` (qué almacén entregó cada segmento y cuánto tardó), `source_switch` (almacén abandonado, almacén nuevo y motivo), `stall_start` y `stall_end` (un corte y su duración), `paused` y `resumed`, `finished`, `failed` y `stopped`. El resumen final da el número de cortes, su duración total, el número de cambios de fuente y los segmentos obtenidos de cada almacén. Son los datos que necesitan los experimentos.
+
+---
+
+## Cómo se usa el sistema desde un navegador
+
+### El problema
+
+La línea de comandos sirve a los guiones y a los experimentos, pero no deja ver lo distribuido mientras ocurre: con una pista sonando, qué almacén entrega cada segmento, cuándo cambia de fuente, cuánto audio queda en el búfer. Hace falta una forma de escuchar música sin terminal y de observar y provocar fallos en vivo, sin que eso cambie lo que se mide.
+
+### Posibles soluciones
+
+**Un panel web local sobre el motor `play`.** El audio se reproduce y se mide en el motor, en Python, por los altavoces del ordenador; la página solo muestra y controla. Lo que se ve es lo mismo que mide la línea de comandos.
+
+**Un reproductor dentro del navegador** (Media Source Extensions). La página pediría los segmentos y los reproduciría ella. Habría que reescribir en JavaScript la selección de réplica, las peticiones duplicadas, el búfer y la detección de cortes, y la medición de los experimentos dependería del navegador: dos implementaciones de lo mismo que pueden divergir.
+
+**Una interfaz en la terminal** (TUI). Sin navegador, pero sin gráficos para el estado de los almacenes y los segmentos, y difícil de probar automáticamente.
+
+### Decisión
+
+**Un panel web local sobre el motor `play`:** `python -m dtn.panel`, con dos vistas, «Escuchar» (buscar, subir, reproducir, pausar, detener y retirar) y «Sistema» (estado de los almacenes, provocar en ellos los fallos del modelo de fallos, reparación, y la reproducción en vivo). Usa la biblioteca del cliente y `dtn.admin`, sin llamar a Ray directamente. Servidor con la biblioteca estándar de Python y una página en HTML y JavaScript sin dependencias.
+
+- **Mismos eventos que la línea de comandos.** La página pide los eventos de la sesión con un cursor (`/api/playback?since=N`) cada 250 ms y recibe cada uno tal como lo imprime `dtn play --json`, en el mismo orden. Se eligió consultar con cursor frente a mantener una conexión abierta (Server-Sent Events o WebSocket) porque no necesita dependencias, cuatro peticiones por segundo en la propia máquina no cuestan nada, y el cursor hace imposible perder o duplicar un evento al cambiar de vista o recargar.
+- **Qué almacén entregó cada segmento.** Para dibujarlo se añadió el evento `segment_received` al contrato (§ 3.3), con el almacén y la espera. También lo imprime `dtn play`, y evita que los experimentos tengan que interceptar las lecturas para saberlo, como hizo E1.
+- **Un solo reproductor.** Reproducir otra pista detiene la que suena, como en una aplicación de música. Pasar de una vista a otra no la interrumpe: la sesión vive en el servidor. Se puede pausar y continuar (`pause()`/`resume()` de la sesión, contrato § 3.3); detener cierra la sesión.
+- **Los fallos que se provocan son los del modelo de fallos, y solo esos.** El panel es la pantalla desde la que se comprueba si el sistema tolera lo que este documento promete, así que cada botón de un almacén corresponde a un fallo de «Modelo de fallos», con la misma orden de `dtn.admin`:
+  - **`kill -9`**: caída del proceso con recuperación. Ray lo reinicia en unos 0,5 s con sus datos; el experimento E1 mostró que, sin una lectura en curso, la reproducción ni lo nota.
+  - **Congelar / Reanudar** (`SIGSTOP` / `SIGCONT`): el almacén sigue vivo pero no responde, como colgado o aislado por la red. Ray no lo nota; lo descubren los plazos y las peticiones duplicadas del cliente, y aquí sí se ven los cambios de fuente. Si dura más de `DTN_STORE_LOST_SECONDS`, la reparación lo da por perdido y repone sus copias. Como un proceso congelado no puede decir su PID, se guarda junto a los datos al congelarlo, y antes de enviarle una señal se comprueba que ese PID sigue siendo un proceso de Ray.
+  - **Dañar copia**: estropea en el disco la copia que guarda el almacén del próximo segmento que serviría, cambiando un byte. Al leerla, el almacén responde `Corrupt`, la aparta a cuarentena y el cliente la pide a otra réplica.
+
+  No hay botón para que un almacén desaparezca para siempre: los almacenes se reinician sin límite, así que esa caída no existe en este despliegue. La que más se le parece, un almacén que lleva mucho tiempo sin responder, se provoca congelándolo. Cada fallo provocado queda en el registro del panel con su hora (principio P8). Al arrancar, el panel escribe en el registro toda su configuración (P6), y registra la llegada y la respuesta de cada orden (P7); las consultas que la página repite cada pocos segundos solo en el nivel de depuración, para no ahogar el resto. Se resalta el almacén vivo que va a servir más segmentos pendientes de la pista que suena: para cada uno, el primero que responde en su orden de colocación. No el preferido: uno que no responde sigue siendo el preferido de sus segmentos, porque la colocación no cambia, pero no sirve ninguno.
+- **Solo esta máquina.** El panel puede provocar fallos en los almacenes, así que:
+  - escucha solo en `127.0.0.1` y rechaza cualquier dirección que no sea de bucle local;
+  - rechaza una cabecera `Host` que no sea `127.0.0.1` o `localhost`, para que una página que apunte su propio nombre a esta máquina (*DNS rebinding*) no pueda leerlo;
+  - exige la cabecera `X-DTN-Panel` en toda orden. Un formulario o un enlace de otra web no pueden enviarla, y para enviarla con JavaScript el navegador pediría permiso, que el panel nunca da (no responde con cabeceras CORS);
+  - la página solo ejecuta su propio JavaScript (`Content-Security-Policy`).
+- **Retirar no puede hacerse por accidente:** pide el motivo y una segunda confirmación.
+
+| Tipo | Declaración |
+|---|---|
+| Corrección | Los eventos que muestra la página son los de la sesión, en orden y con el mismo contenido que `dtn play --json`. |
+| Corrección | Detener una reproducción desde el panel libera el decodificador y la salida de audio, y deja el resumen. |
+| Supuesto | Quien tiene acceso a la propia máquina es de confianza: el panel no tiene usuarios ni contraseñas. |
+| Límite | Una sola reproducción a la vez por panel. |
+
+La guía de uso, con un recorrido para demostrar cada fallo, está en `docs/panel.md`.
+
+Comprobado con los almacenes reales y un navegador: con una pista sonando, congelar el almacén resaltado produjo cambios de fuente por petición duplicada y ningún corte; al reanudarlo volvió a servir; y dañar su copia de un segmento produjo un cambio de fuente con motivo `corrupt`. La pista terminó entera y sin cortes, y cada fallo quedó en el registro del panel.
 
 ---
 
@@ -1094,7 +1146,12 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_TIMEOUT_MAX_MS` | 2000 | Máximo del plazo de sospecha. |
 | `DTN_MIN_WRITE_MBPS` | 10 | Caudal mínimo de escritura que se espera de un disco sano, en MB/s; da el plazo de cada escritura según el tamaño del objeto. |
 | `DTN_GIVE_UP_SECONDS` | 30 | Tiempo máximo sin conseguir un fragmento antes de terminar con `Unavailable`. |
+| `DTN_READ_ATTEMPT_SECONDS` | 5 | Duración máxima de un intento de leer un fragmento; después se abandona y se reintenta. |
+| `DTN_RETRY_FIRST_MS` | 100 | Primera espera entre reintentos de un fragmento que ninguna réplica sirvió; se duplica en cada reintento. |
+| `DTN_RETRY_MAX_MS` | 2000 | Espera máxima entre reintentos de un fragmento. |
+| `DTN_RESUME_SECONDS` | 0,5 | Audio decodificado necesario para salir de un corte. |
 | `DTN_DATA_DIR` | `./data` | Directorio donde cada almacén tiene su subdirectorio. |
+| `DTN_FFMPEG` / `DTN_FFPROBE` | `ffmpeg` / `ffprobe` | Programas usados para recodificar, analizar y decodificar el audio. |
 | `DTN_RAY_NAMESPACE` | `dtn` | Espacio de nombres de Ray donde viven los almacenes y el agente; todos los procesos de un mismo sistema usan el mismo. |
 | `DTN_STORE_CONCURRENCY` | 8 | Peticiones simultáneas por almacén. |
 | `DTN_UPLOAD_PARALLELISM` | 8 | Escrituras simultáneas durante una subida. |
@@ -1107,6 +1164,8 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_WITHDRAW_TIMEOUT_SECONDS` | 30 | Plazo total de una retirada. |
 | `DTN_MAX_UPLOAD_SECONDS` | 1200 | Duración máxima del audio de una subida. |
 | `DTN_MAX_UPLOAD_BYTES` | 209715200 | Tamaño máximo del archivo subido (200 MB). |
+| `DTN_LOG_FILE` | `logs/dtn.log` | Archivo donde las órdenes `dtn` y el panel añaden su registro (ver «Cómo se usa el sistema desde fuera»). |
+| `DTN_PANEL_PORT` | 8410 | Puerto del panel web. La dirección no se configura: siempre `127.0.0.1` (ver «Cómo se usa el sistema desde un navegador»). |
 
 Todos se leen en un solo sitio y con la misma regla: una variable sin definir o vacía conserva su valor por defecto, y cualquier otro valor debe tener el formato correcto y pasar la validación antes de que el proceso haga nada. Cada componente recibe solo los parámetros que usa.
 
@@ -1116,4 +1175,4 @@ Los valores por defecto son un punto de partida y se ajustarán con mediciones.
 
 ## Cuestiones abiertas
 
-- **Una máquina o varios nodos.** Lo que se promete ante almacenes inaccesibles ya está fijado (ver «Modelo de fallos»); queda decidir cómo se prueba. Con todos los almacenes en una máquina solo se prueban caídas de proceso. Repartirlos en varios nodos acercaría las caídas a fallos independientes y permitiría inyectar fallos de red reales (nodo lento, pérdida de paquetes), a cambio de una puesta en marcha más compleja.
+- **Una máquina o varios nodos.** Lo que se promete ante almacenes inaccesibles ya está fijado (ver «Modelo de fallos»); queda decidir cómo se prueba. Con todos los almacenes en una máquina se prueban caídas de proceso, almacenes que no responden (congelados con `SIGSTOP`) y copias dañadas en disco, pero no fallos de red reales. Repartirlos en varios nodos acercaría las caídas a fallos independientes y permitiría inyectar fallos de red reales (nodo lento, pérdida de paquetes), a cambio de una puesta en marcha más compleja.

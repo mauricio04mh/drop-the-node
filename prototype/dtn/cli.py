@@ -24,8 +24,11 @@ import sys
 from collections.abc import Callable, Sequence
 
 from dtn.client import Client, SearchResult
-from dtn.config import ConfigError, load_client_config, load_namespace, load_storage_config
+from dtn.config import ConfigError, load_client_config, load_log_file, load_namespace, load_storage_config
+from dtn.logs import setup_logging
 from dtn.errors import Conflict, DtnError, Invalid, NotFound, Unavailable
+
+log = logging.getLogger("dtn.cli")
 
 EXIT_OK = 0
 EXIT_OTHER = 1
@@ -49,6 +52,8 @@ def default_client() -> Client:
     storage = load_storage_config()
     config = load_client_config()
     namespace = load_namespace()
+    # The whole configuration in the log at start (principle P6).
+    log.info("config namespace=%s storage=%s client=%s", namespace, storage.as_dict(), config.as_dict())
     if not ray.is_initialized():
         try:
             ray.init(address="auto", namespace=namespace, log_to_driver=False, logging_level=logging.ERROR)
@@ -72,6 +77,8 @@ def default_client() -> Client:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="dtn", description="drop-the-node: fault-tolerant audio streaming")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("-v", "--verbose", action="store_true",
+                        help="also show the log (always written to DTN_LOG_FILE) on stderr")
     sub = parser.add_subparsers(dest="command", required=True)
 
     up = sub.add_parser("upload", help="upload a track and print its id")
@@ -95,6 +102,8 @@ def _parser() -> argparse.ArgumentParser:
 
     for p in (up, se, wd, pl, sub.choices["list"]):
         p.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="machine-readable output")
+        p.add_argument("-v", "--verbose", action="store_true", default=argparse.SUPPRESS,
+                       help="also show the log on stderr")
     return parser
 
 
@@ -194,6 +203,17 @@ def main(argv: Sequence[str] | None = None, *, client_factory: ClientFactory = d
     err = err or sys.stderr
     args = _parser().parse_args(argv)
     as_json = args.json
+    try:
+        setup_logging(load_log_file(), verbose=args.verbose)
+    except ConfigError as exc:
+        return _error_exit(exc, as_json, err)
+    log.info("command %s start", args.command)
+    code = _run(args, as_json, client_factory, out, err)
+    log.info("command %s exit=%d", args.command, code)
+    return code
+
+
+def _run(args, as_json: bool, client_factory: ClientFactory, out, err) -> int:
     try:
         client = client_factory()
         if args.command == "play":

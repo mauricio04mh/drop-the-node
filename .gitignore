@@ -5,7 +5,7 @@
 data/
 
 # Raw logs; evidence worth keeping is copied to evidence/
-/logs/*.log
+**/logs/*.log
 
 # Test audio/video: do not commit copyrighted content
 /media/

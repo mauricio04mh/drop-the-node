@@ -54,14 +54,10 @@ SAMPLE_RATE = 48_000
 CHANNELS = 2
 FRAME_BYTES = 2 * CHANNELS  # 16-bit samples
 BLOCK_FRAMES = 960  # 20 ms: how much the output asks for at a time
-RESUME_SECONDS = 0.5  # decoded audio needed to resume after a stall
 
-# Retries of a segment that no replica serves.
-BACKOFF_FIRST = 0.1
-BACKOFF_MAX = 2.0
-# How long one read may take before it is abandoned and retried. Bounds a read
-# stuck on stores that hang, so that it is asked again once they recover.
-ATTEMPT_SECONDS = 5.0
+# The timing of retries and of the end of a stall comes from the configuration
+# (DTN_READ_ATTEMPT_SECONDS, DTN_RETRY_FIRST_MS, DTN_RETRY_MAX_MS,
+# DTN_RESUME_SECONDS; principle P6), through PlaybackSession's arguments.
 
 
 # ---------------------------------------------------------------------------
@@ -70,8 +66,8 @@ ATTEMPT_SECONDS = 5.0
 
 @dataclass(frozen=True)
 class PlaybackEvent:
-    """``kind`` is one of started, source_switch, stall_start, stall_end,
-    finished, failed or stopped. ``t`` is seconds since the session began, on
+    """``kind`` is one of started, segment_received, source_switch,
+    stall_start, stall_end, paused, resumed, finished, failed or stopped. ``t`` is seconds since the session began, on
     the monotonic clock; ``segment`` is the 0-based index in the manifest."""
 
     kind: str
@@ -218,6 +214,10 @@ class PlaybackSession:
         buffer_seconds: float,
         preroll_seconds: float,
         give_up_seconds: float,
+        read_attempt_seconds: float = 5.0,
+        retry_first_ms: float = 100,
+        retry_max_ms: float = 2000,
+        resume_seconds: float = 0.5,
         started_at: float,
     ):
         self.track_id = track_id
@@ -229,6 +229,10 @@ class PlaybackSession:
         self._buffer_ms = buffer_seconds * 1000
         self._preroll_frames = int(preroll_seconds * SAMPLE_RATE)
         self._give_up = give_up_seconds
+        self._attempt_seconds = read_attempt_seconds  # DTN_READ_ATTEMPT_SECONDS
+        self._retry_first = retry_first_ms / 1000  # DTN_RETRY_FIRST_MS
+        self._retry_max = retry_max_ms / 1000  # DTN_RETRY_MAX_MS
+        self._resume_bytes = int(resume_seconds * SAMPLE_RATE) * FRAME_BYTES  # DTN_RESUME_SECONDS
         self._t0 = started_at
 
         segments = manifest.segments
@@ -261,6 +265,8 @@ class PlaybackSession:
         self._time_to_start: float | None = None
         self._stalls = 0
         self._stall_seconds = 0.0
+        self._paused = False
+        self._stall_carry: float | None = None  # a stall interrupted by a pause: seconds it had lasted
         self._switches = 0
         self._by_store: dict[str, int] = {}
         self._delivered: list[str] = []
@@ -309,6 +315,35 @@ class PlaybackSession:
         """Stop the session at once. Ends with ``stopped`` unless it already ended."""
         self._end("stopped")
 
+    def pause(self) -> bool:
+        """Freeze playback where it is: the output gets silence and the position
+        does not move. Fetching goes on up to the usual buffer ahead of the
+        position, so resuming needs no wait. A stall in progress is suspended:
+        paused time is not stall time. Returns False if there was nothing to do
+        (already paused, or ended)."""
+        with self._cond:
+            if self._outcome is not None or self._paused:
+                return False
+            self._paused = True
+            if self._stalled_at is not None:
+                self._stall_carry = time.monotonic() - self._stalled_at
+                self._stalled_at = None
+            self._emit("paused", self._current_segment(), position=round(self._played_frames / SAMPLE_RATE, 3))
+            return True
+
+    def resume(self) -> bool:
+        """Continue after ``pause``. A suspended stall continues as the same
+        stall. Returns False if it was not paused, or the session ended."""
+        with self._cond:
+            if self._outcome is not None or not self._paused:
+                return False
+            self._paused = False
+            if self._stall_carry is not None:
+                self._stalled_at = time.monotonic() - self._stall_carry
+                self._stall_carry = None
+            self._emit("resumed", self._current_segment(), position=round(self._played_frames / SAMPLE_RATE, 3))
+            return True
+
     def wait(self, timeout: float | None = None) -> PlaybackSummary:
         """Block until the session ends; return its summary."""
         if not self._done.wait(timeout):
@@ -322,6 +357,8 @@ class PlaybackSession:
             stall_seconds = self._stall_seconds
             if self._stalled_at is not None:
                 stall_seconds += time.monotonic() - self._stalled_at
+            if self._stall_carry is not None:
+                stall_seconds += self._stall_carry
             return PlaybackSummary(
                 track_id=self.track_id,
                 op_id=self.op_id,
@@ -354,6 +391,8 @@ class PlaybackSession:
             received_end = self._starts_ms[waiting] / 1000
             if self._outcome is not None:
                 state = self._outcome
+            elif self._paused:
+                state = "paused"
             elif self._stalled_at is not None:
                 state = "stalled"
             elif self._playing:
@@ -384,12 +423,15 @@ class PlaybackSession:
         return time.monotonic() - self._t0
 
     def _emit(self, kind: str, segment: int | None = None, **data) -> None:
-        event = PlaybackEvent(kind, self._now(), segment, self.op_id, data)
+        # Several threads emit (fetch workers, decoder, the sound card's
+        # callback): taking the time and queueing under one lock keeps the
+        # events in time order for every subscriber.
         with self._events_lock:
+            event = PlaybackEvent(kind, self._now(), segment, self.op_id, data)
             self._events.append(event)
-        # No logging here: _emit also runs inside the sound card's callback,
-        # which must never wait on I/O. The dispatcher logs each event.
-        self._event_queue.put(event)
+            # No logging here: _emit also runs inside the sound card's callback,
+            # which must never wait on I/O. The dispatcher logs each event.
+            self._event_queue.put(event)
 
     def _dispatch(self) -> None:
         while True:
@@ -430,6 +472,7 @@ class PlaybackSession:
             pool.shutdown(wait=False, cancel_futures=True)
 
     def _read_segment(self, index: int) -> None:
+        requested = time.monotonic()
         got = self._read_with_retries(self.manifest.segments[index].id, f"segment {index}", index)
         if got is None:
             return
@@ -438,6 +481,10 @@ class PlaybackSession:
             self._by_store[trace.store] = self._by_store.get(trace.store, 0) + 1
             self._fetched[index] = data
             self._cond.notify_all()
+        # Which store served each segment, and how long it took counting retries:
+        # the panel draws it, and experiments need no instrumentation to know it.
+        self._emit("segment_received", index, store=trace.store,
+                   wait_ms=round((time.monotonic() - requested) * 1000, 1))
 
     def _read_with_retries(self, obj_id: str, what: str, index: int | None) -> tuple[bytes, ReadTrace] | None:
         """Read one object for playback, or end the session and return None.
@@ -449,7 +496,7 @@ class PlaybackSession:
         give_up_at = time.monotonic() + self._give_up
         attempt = 0
         while not self._stop.is_set():
-            deadline = min(give_up_at, time.monotonic() + ATTEMPT_SECONDS)
+            deadline = min(give_up_at, time.monotonic() + self._attempt_seconds)
             try:
                 data, trace = self._cluster.get_traced(obj_id, deadline=deadline, op_id=self.op_id)
             except NotFound:
@@ -460,7 +507,7 @@ class PlaybackSession:
                     self._fail(Unavailable(
                         f"no replica of {what} answered for {self._give_up:g} s: {exc.message}", op_id=self.op_id))
                     return None
-                pause = min(BACKOFF_MAX, BACKOFF_FIRST * 2**attempt) * random.uniform(0.5, 1.0)
+                pause = min(self._retry_max, self._retry_first * 2**attempt) * random.uniform(0.5, 1.0)
                 attempt += 1
                 self._stop.wait(min(pause, max(0.0, give_up_at - time.monotonic())))
                 continue
@@ -567,11 +614,11 @@ class PlaybackSession:
         silence = bytes(need)
         ended = False
         with self._cond:
-            if self._outcome is not None:
-                return silence
+            if self._outcome is not None or self._paused:
+                return silence  # paused: the position stays, nothing is a stall
             available = len(self._pcm)
             if self._stalled_at is not None:
-                resume = int(RESUME_SECONDS * SAMPLE_RATE) * FRAME_BYTES
+                resume = self._resume_bytes
                 if available >= resume or (self._decoder_done and available > 0):
                     self._stall_seconds += time.monotonic() - self._stalled_at
                     duration = time.monotonic() - self._stalled_at
@@ -630,6 +677,9 @@ class PlaybackSession:
             if self._stalled_at is not None:
                 self._stall_seconds += time.monotonic() - self._stalled_at
                 self._stalled_at = None
+            if self._stall_carry is not None:  # ended while paused inside a stall
+                self._stall_seconds += self._stall_carry
+                self._stall_carry = None
             self._cond.notify_all()
         self._stop.set()
         segment = None if outcome == "finished" else self._current_segment()

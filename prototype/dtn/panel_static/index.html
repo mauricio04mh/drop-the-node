@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>drop-the-node</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6b6a66; --line: #e2e0da;
+    --accent: #1f5fbf; --ok: #2e7d4f; --bad: #b3261e; --warn: #a15c00;
+    --s1: #3b6fd4; --s2: #d4823b; --s3: #2f9e74; --s4: #a24fc2; --s5: #c9a227;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-size: 15px; padding-bottom: 96px; }
+  header { display: flex; align-items: center; gap: 24px; padding: 14px 24px; background: var(--panel);
+           border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
+  nav button { background: none; border: none; font: inherit; padding: 8px 14px; border-radius: 8px;
+               cursor: pointer; color: var(--muted); }
+  nav button[aria-selected="true"] { background: var(--bg); color: var(--ink); font-weight: 600; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 24px; }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+                 padding: 16px 18px; margin-bottom: 18px; }
+  h2 { font-size: 15px; margin: 0 0 12px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input[type=text], input[type=search] { font: inherit; padding: 7px 10px; border: 1px solid var(--line);
+               border-radius: 8px; background: #fff; min-width: 0; }
+  button.btn { font: inherit; padding: 7px 13px; border-radius: 8px; border: 1px solid var(--line);
+               background: #fff; cursor: pointer; }
+  button.btn:hover:not(:disabled) { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--bad); border-color: #e9c2bf; }
+  button:disabled { opacity: .45; cursor: default; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  td.actions { text-align: right; white-space: nowrap; }
+  .muted { color: var(--muted); }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+  .banner { padding: 8px 12px; border-radius: 8px; margin: 10px 0 0; font-size: 14px; }
+  .banner.warn { background: #fdf3e1; color: var(--warn); }
+  .banner.bad { background: #fbe9e7; color: var(--bad); }
+  .banner.ok { background: #e7f4ec; color: var(--ok); }
+  .confirm { background: #fbe9e7; }
+  .hidden { display: none !important; }
+
+  /* now playing */
+  #player { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+            padding: 12px 24px; display: flex; align-items: center; gap: 18px; z-index: 6; }
+  #player .what { min-width: 220px; }
+  #player .what b { display: block; }
+  .bar { position: relative; height: 8px; background: var(--line); border-radius: 4px; flex: 1; overflow: hidden; }
+  .bar .buf { position: absolute; top: 0; bottom: 0; background: #c9d6ee; }
+  .bar .pos { position: absolute; top: 0; bottom: 0; left: 0; background: var(--accent); }
+  .state { font-size: 12px; padding: 3px 8px; border-radius: 10px; background: var(--bg); }
+  .state.stalled, .state.failed { background: #fbe9e7; color: var(--bad); }
+  .state.playing { background: #e7f4ec; color: var(--ok); }
+
+  /* system */
+  .stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+  .store { border: 1px solid var(--line); border-radius: 10px; padding: 12px; border-top: 5px solid var(--c); }
+  .store.down { background: #fbe9e7; }
+  .store.frozen { background: #e6eef9; }
+  .store.busiest { box-shadow: 0 0 0 2px var(--c); }
+  .store { overflow-wrap: anywhere; }
+  .store h3 { margin: 0 0 6px; font-size: 14px; display: flex; justify-content: space-between; }
+  #upload { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #upload input[type=file] { grid-column: 1 / -1; }
+  #upload button { justify-self: start; }
+  .store .btns { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .store .btns button { font-size: 13px; padding: 5px 9px; }
+  .strip { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 0 10px; }
+  .seg { width: 26px; height: 26px; border-radius: 4px; background: var(--line); font-size: 10px; color: #fff;
+         display: flex; align-items: center; justify-content: center; position: relative; }
+  .seg.got { background: var(--c); }
+  .seg.switch { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .seg.now::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: -6px; height: 3px;
+                    background: var(--ink); border-radius: 2px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: var(--c);
+              vertical-align: -1px; margin-right: 5px; }
+  .stats { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 8px; }
+  .stats div b { display: block; font-size: 20px; }
+  #log { max-height: 360px; overflow: auto; }
+  #log td { font-size: 13px; padding: 4px 8px; }
+  tr.ev-source_switch td { background: #fdf3e1; }
+  tr.ev-stall_start td, tr.ev-stall_end td, tr.ev-failed td { background: #fbe9e7; }
+
+  #toasts { position: fixed; right: 18px; bottom: 96px; display: flex; flex-direction: column; gap: 8px; z-index: 7;
+            max-width: 420px; }
+  .toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 14px;
+           box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  .toast.bad { background: var(--bad); }
+  .toast.warn { background: var(--warn); }
+  .toast .mono { color: #ffffffcc; display: block; margin-top: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>drop-the-node</h1>
+  <nav role="tablist">
+    <button role="tab" data-view="listen" aria-selected="true">Escuchar</button>
+    <button role="tab" data-view="system" aria-selected="false">Sistema</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ===================== Escuchar ===================== -->
+  <div id="view-listen">
+    <section class="card">
+      <h2>Biblioteca</h2>
+      <form id="search" class="row">
+        <input type="search" id="q" placeholder="Buscar por título o artista" style="flex:1">
+        <button class="btn" type="submit">Buscar</button>
+      </form>
+      <div id="incomplete" class="banner warn hidden"></div>
+      <table>
+        <thead><tr><th>Título</th><th>Artista</th><th>Duración</th><th>Licencia</th><th></th></tr></thead>
+        <tbody id="tracks"></tbody>
+      </table>
+      <p id="empty" class="muted hidden">No hay pistas.</p>
+    </section>
+
+    <section class="card">
+      <h2>Subir una pista</h2>
+      <form id="upload">
+        <input type="file" id="file" accept="audio/*" required>
+        <input type="text" id="title" placeholder="Título" required>
+        <input type="text" id="artist" placeholder="Artista" required>
+        <input type="text" id="license" placeholder="Licencia (p. ej. CC-BY-4.0)" required>
+        <button class="btn primary" type="submit">Subir</button>
+      </form>
+      <div id="upload-result" class="banner hidden"></div>
+    </section>
+  </div>
+
+  <!-- ===================== Sistema ===================== -->
+  <div id="view-system" class="hidden">
+    <section class="card">
+      <div class="row" style="justify-content: space-between">
+        <h2>Almacenes</h2>
+        <div class="row">
+          <button class="btn" id="repair">Ronda de reparación</button>
+        </div>
+      </div>
+      <p class="muted" style="margin-top:0">
+        Cada botón provoca un fallo que el diseño se compromete a tolerar (<span class="mono">docs/decisions.md</span>):
+        <b>kill -9</b> es la caída del proceso; Ray lo reinicia con sus datos en ~0,5 s y, sin una lectura en curso,
+        la reproducción ni lo nota (experimento E1). <b>Congelar</b> lo deja vivo pero sin responder, como colgado o
+        aislado por la red: lo descubren los plazos de los clientes y, si pasa de 60 s, la reparación lo da por perdido.
+        <b>Dañar copia</b> estropea en disco su copia del próximo segmento que serviría. Hasta 2 almacenes a la vez se
+        toleran; con 3, la pista puede perder un segmento. El resaltado es el almacén vivo que va a servir más
+        segmentos pendientes: el que más cambios de fuente provocaría.
+      </p>
+      <div class="stores" id="stores"></div>
+      <div id="repair-report" class="banner hidden"></div>
+    </section>
+
+    <section class="card">
+      <h2>Reproducción en vivo</h2>
+      <div id="live-empty" class="muted">No suena nada. Reproduce una pista desde «Escuchar».</div>
+      <div id="live" class="hidden">
+        <div class="stats">
+          <div><span class="muted">Estado</span><b id="st-state">—</b></div>
+          <div><span class="muted">Búfer</span><b id="st-buffer">—</b></div>
+          <div><span class="muted">Cambios de fuente</span><b id="st-switches">0</b></div>
+          <div><span class="muted">Cortes</span><b id="st-stalls">0</b></div>
+          <div><span class="muted">Hasta sonar</span><b id="st-start">—</b></div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="strip" id="strip"></div>
+        <p class="muted" style="margin:0 0 10px;font-size:13px">Cada casilla es un segmento, del color del almacén que
+          lo entregó; las enmarcadas llegaron de otro almacén que el preferido. La raya marca lo que suena.</p>
+        <div id="summary" class="banner ok hidden"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Eventos de la sesión <span class="muted" style="font-weight:normal">(los mismos que <span class="mono">dtn play --json</span>)</span></h2>
+      <div id="log">
+        <table>
+          <thead><tr><th>t (s)</th><th>Evento</th><th>Segmento</th><th>Detalle</th></tr></thead>
+          <tbody id="events"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="player" class="hidden">
+  <div class="what"><b id="np-title"></b><span class="muted" id="np-artist"></span></div>
+  <span class="state" id="np-state"></span>
+  <span class="mono" id="np-time"></span>
+  <div class="bar"><div class="buf" id="np-buf"></div><div class="pos" id="np-pos"></div></div>
+  <button class="btn" id="pause">Pausa</button>
+  <button class="btn" id="stop">Detener</button>
+</div>
+
+<div id="toasts"></div>
+<script src="/panel.js"></script>
+</body>
+</html>

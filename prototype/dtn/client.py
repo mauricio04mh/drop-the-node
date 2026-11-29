@@ -283,6 +283,10 @@ class Client:
             buffer_seconds=self.config.buffer_seconds,
             preroll_seconds=self.config.preroll_seconds,
             give_up_seconds=self.config.give_up_seconds,
+            read_attempt_seconds=self.config.read_attempt_seconds,
+            retry_first_ms=self.config.retry_first_ms,
+            retry_max_ms=self.config.retry_max_ms,
+            resume_seconds=self.config.resume_seconds,
             started_at=started_at,
         )
 

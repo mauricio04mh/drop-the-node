@@ -79,7 +79,7 @@ Cada principio tiene tres partes:
 
 **Por qué.** Cuando algo falla ya es tarde para añadir logs. Registrar llegada y respuesta por separado permite distinguir "nunca llegó" de "llegó pero no respondió".
 
-**Cómo se comprueba.** Buscando el identificador de una operación en los logs de todos los procesos se reconstruye su recorrido completo.
+**Cómo se comprueba.** Buscando el identificador de una operación en los logs de todos los procesos se reconstruye su recorrido completo. En el prototipo, los almacenes y el agente de reparación registran a través de Ray, y las órdenes `dtn` y el panel en `DTN_LOG_FILE`.
 
 ## P8 · Los fallos se pueden provocar de forma controlada
 
@@ -87,7 +87,7 @@ Cada principio tiene tres partes:
 
 **Por qué.** Para demostrar qué hace el sistema ante un fallo hay que poder provocarlo cuando se quiere y repetirlo igual.
 
-**Cómo se comprueba.** Cada escenario de fallo que se estudie tiene un comando o un parámetro concreto para provocarlo.
+**Cómo se comprueba.** Cada escenario de fallo que se estudie tiene un comando o un parámetro concreto para provocarlo. En el prototipo, cada fallo del «Modelo de fallos» de `decisions.md` tiene su orden de `dtn.admin` (`crash`, `freeze` y `resume`, `corrupt`) y su botón en el panel web, y la orden y el panel registran cada fallo que provocan con su hora. Todavía falta una forma de provocar la lentitud moderada.
 
 ## P9 · Ray solo en el prototipo; lo distribuido de la versión nativa lo construimos nosotros
 

@@ -201,23 +201,27 @@ La regla que separa `NotFound` de `Unavailable` es la misma que define `complete
 | Evento | Significado |
 |---|---|
 | `started` | Hay `DTN_PREROLL_SECONDS` de audio recibidos y empieza a sonar. Incluye el tiempo hasta el inicio y `withdrawal_checked`, que vale `false` si no se pudo comprobar que la pista no está retirada. |
+| `segment_received` | Llegó un segmento. Incluye el almacén que lo entregó y cuánto tardó desde que se pidió, contando los reintentos (`wait_ms`). Los segmentos se piden en paralelo, así que pueden llegar en otro orden; se reproducen siempre en el del manifiesto. |
 | `source_switch` | Un segmento se obtuvo de un almacén que no es el primero de su orden de colocación. Cada segmento tiene su propio orden, así que ningún almacén sirve la pista entera (ver «En qué almacenes se coloca cada réplica»). Incluye el almacén preferido, el que entregó el segmento y el motivo: el preferido estaba marcado como sospechoso, respondió con error, entregó datos dañados (`Corrupt`), o la petición duplicada respondió antes (ver «De qué réplica se lee»). |
 | `stall_start` / `stall_end` | **Corte**: la salida de audio necesitó muestras y no había. `stall_end` incluye la duración del corte. |
 | `finished` | Se entregaron todos los segmentos del manifiesto. |
 | `failed` | Pasaron `DTN_GIVE_UP_SECONDS` sin conseguir un segmento (`Unavailable`), o un segmento no existe en ningún almacén (`NotFound`), lo que termina la sesión enseguida (ver «Qué hace el reproductor cuando una lectura falla»). También si la salida de audio no se puede abrir, por ejemplo sin tarjeta de sonido (`Unavailable`). Incluye la clase del error y su mensaje. |
+| `paused` / `resumed` | Quien la usa la pausó o la reanudó. Incluyen la posición, que es la misma en los dos. |
 | `stopped` | Quien la usa la detuvo con `stop()`. |
 
-**Estado.** En cualquier momento la sesión informa de su estado (`buffering`, `playing`, `stalled` o cómo terminó), la posición de reproducción y los segundos de audio recibidos por delante de ella.
+**Estado.** En cualquier momento la sesión informa de su estado (`buffering`, `playing`, `stalled`, `paused` o cómo terminó), la posición de reproducción y los segundos de audio recibidos por delante de ella.
 
 **Detener.** `stop()` termina la sesión enseguida con `stopped`, libera el decodificador y la salida de audio, y deja su resumen. No es una pausa: la sesión no se reanuda.
+
+**Pausar.** `pause()` congela la posición: la salida recibe silencio y la sesión sigue pidiendo segmentos hasta llenar el búfer por delante de esa posición, así que `resume()` continúa sin esperar. El tiempo en pausa no cuenta como corte: si se pausa durante un corte, el corte queda suspendido y al reanudar sigue siendo el mismo. Una lectura que ya estaba fallando sigue contando su plazo durante la pausa, así que la sesión puede terminar con `failed` estando en pausa.
 
 Al terminar, la sesión da un resumen: tiempo hasta el inicio, número de cortes, duración total de los cortes, número de cambios de fuente y segmentos obtenidos de cada almacén. Estos datos son la evidencia de los experimentos de la Fase 3.
 
 **Cambios de fuente, indisponibilidad y recuperación**, que el P10 pide definir:
 
 - **Cambio de fuente:** el usuario no lo nota si se cumple la condición `d + tiempo de lectura de otra réplica < audio en el búfer` (ver «Qué hace el reproductor cuando una lectura falla»). Solo queda registrado como `source_switch`.
-- **Indisponibilidad temporal:** si ninguna réplica responde, el cliente reintenta mientras quede audio en el búfer. Si el búfer se vacía, la reproducción se **pausa** (`stall_start`), sin saltar audio y sin terminar.
-- **Recuperación:** en cuanto llega el segmento que faltaba, la reproducción **se reanuda sola** desde el punto exacto donde se detuvo (`stall_end`). Si la recuperación tarda más de `DTN_GIVE_UP_SECONDS`, termina con `failed`.
+- **Indisponibilidad temporal:** si ninguna réplica responde, el cliente reintenta mientras quede audio en el búfer. Si el búfer se vacía, la reproducción **se detiene a esperar** (un corte, `stall_start`), sin saltar audio y sin terminar. No es la pausa de `pause()`: esta la causa el sistema y cuenta como corte.
+- **Recuperación:** en cuanto llega el segmento que faltaba y hay `DTN_RESUME_SECONDS` de audio, la reproducción **se reanuda sola** desde el punto exacto donde se detuvo (`stall_end`). Si la recuperación tarda más de `DTN_GIVE_UP_SECONDS`, termina con `failed`.
 
 **Garantías**
 
@@ -229,8 +233,10 @@ Al terminar, la sesión da un resumen: tiempo hasta el inicio, número de cortes
 | Límite | Si un segmento no existe en ningún almacén, la reproducción termina enseguida con `NotFound`. |
 | Límite | Si al empezar no respondieron N almacenes o más, puede sonar una pista retirada. `started` lo indica con `withdrawal_checked = false`. |
 | Semántica | Retirar la pista durante la reproducción no la interrumpe: termina normalmente. |
+| Corrección | El tiempo en pausa nunca cuenta como corte, y pausar no cambia el audio entregado. |
+| Límite | Una lectura que ya estaba fallando sigue contando `DTN_GIVE_UP_SECONDS` durante la pausa: la sesión puede terminar con `failed` en pausa. |
 
-**Fuera de alcance en la Fase 1:** pausar a voluntad y saltar a un punto de la pista. Los segmentos se decodifican por separado, así que añadir el salto más adelante no cambia nada de lo anterior.
+**Fuera de alcance en la Fase 1:** saltar a un punto de la pista. Los segmentos se decodifican por separado, así que añadirlo más adelante no cambia nada de lo anterior.
 
 ### 3.4 `withdraw(track_id, reason) → ok`
 
@@ -289,7 +295,7 @@ En ningún caso el sistema entrega audio distinto del subido ni muestra como com
 
 ---
 
-## 6. Interfaz de línea de comandos
+## 6. Interfaz de línea de comandos y panel web
 
 Es la forma de usar el sistema a mano y desde los guiones de experimentos (ver «Cómo se usa el sistema desde fuera»). Los códigos de salida permiten a un guion distinguir los errores sin leer texto.
 
@@ -313,6 +319,10 @@ dtn withdraw TRACK_ID --reason MOTIVO
 En `play`, el código dice cómo terminó la sesión: 0 si terminó con `finished`, el código de su error si terminó con `failed` (3 si se perdió un segmento, 4 si no hubo réplicas durante `DTN_GIVE_UP_SECONDS`) y 130 si se detuvo con Ctrl-C.
 
 Toda salida tiene también una versión en JSON (`--json`) para procesarla en los experimentos. En `play`, un objeto por evento y uno final con el resumen.
+
+Cada orden deja además un registro, con su configuración y cada operación con su `op_id`, en el archivo `DTN_LOG_FILE`. Ese registro nunca se mezcla con la salida; con `-v` se muestra también en la salida de errores.
+
+**Panel web.** `python -m dtn.panel` ofrece las mismas operaciones desde un navegador, más pausar y continuar, y muestra los mismos eventos de `play`, con el mismo contenido que `--json`. Solo atiende a la propia máquina. Un error de una operación llega con su clase y su `op_id`, como aquí (ver «Cómo se usa el sistema desde un navegador»).
 
 ---
 
@@ -407,8 +417,8 @@ Responde con su nombre lógico, un identificador de esta ejecución del proceso,
 | § 2.3 Plazos | «Cuánto puede durar una operación», «Cómo se detecta que un almacén falla» |
 | § 2.4 Repetición segura | «Cuándo se considera completa una subida», «Cómo guarda un almacén sus objetos», «Cómo se garantiza que repetir una subida produzca lo mismo» |
 | § 3.2 `search` / `list` | «Dónde viven los metadatos de cada pista», «Cómo se busca una pista», «Qué interfaz se ofrece» |
-| § 3.3 `play` | «Cómo se reproduce una pista», «Cuánto audio se pide por adelantado», «De qué réplica se lee», «Cómo se detecta que un almacén falla», «Qué hace el reproductor cuando una lectura falla», «Cómo encuentra el cliente la lápida de una pista», «Cuándo se responde «no existe» y cuándo «no disponible»», «Cómo se usa el sistema desde fuera» |
+| § 3.3 `play` | «Cómo se reproduce una pista», «Cuánto audio se pide por adelantado», «De qué réplica se lee», «Cómo se detecta que un almacén falla», «Qué hace el reproductor cuando una lectura falla», «Cómo encuentra el cliente la lápida de una pista», «Cuándo se responde «no existe» y cuándo «no disponible»», «Cómo se usa el sistema desde fuera», «Cómo se usa el sistema desde un navegador» |
 | § 3.4 `withdraw` | «Cómo se retira una pista», «Quién puede retirar una pista», «Cómo encuentra el cliente la lápida de una pista», «Cuándo se responde «no existe» y cuándo «no disponible»» |
 | § 4 Resumen | «Qué debe hacer el sistema», «Cuántas copias guardar de cada objeto y en cuántos almacenes», «En qué almacenes se coloca cada réplica» |
-| § 6 Línea de comandos | «Cómo se usa el sistema desde fuera» |
+| § 6 Línea de comandos y panel web | «Cómo se usa el sistema desde fuera», «Cómo se usa el sistema desde un navegador» |
 | § 7 Interfaz de un almacén | «Qué interfaz se ofrece», «Cómo guarda un almacén sus objetos», «Cómo se detecta la corrupción», «Cómo se escriben los manifiestos y las lápidas», «Cómo encuentra el cliente la lápida de una pista», «Qué hace un almacén cuando está al máximo de peticiones», «Cómo borra un almacén un objeto sin uso», «Cómo se recupera la redundancia perdida» |

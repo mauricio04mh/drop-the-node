@@ -99,6 +99,10 @@ class ClientConfig:
     buffer_seconds: float = 16
     preroll_seconds: float = 4
     give_up_seconds: float = 30
+    read_attempt_seconds: float = 5
+    retry_first_ms: float = 100
+    retry_max_ms: float = 2000
+    resume_seconds: float = 0.5
 
     def __post_init__(self):
         _require_positive(
@@ -113,9 +117,17 @@ class ClientConfig:
             "buffer_seconds",
             "preroll_seconds",
             "give_up_seconds",
+            "read_attempt_seconds",
+            "retry_first_ms",
+            "retry_max_ms",
+            "resume_seconds",
         )
         if self.preroll_seconds > self.buffer_seconds:
             raise ConfigError("DTN_PREROLL_SECONDS must not exceed DTN_BUFFER_SECONDS")
+        if self.retry_first_ms > self.retry_max_ms:
+            raise ConfigError("DTN_RETRY_FIRST_MS must not exceed DTN_RETRY_MAX_MS")
+        if self.resume_seconds > self.buffer_seconds:
+            raise ConfigError("DTN_RESUME_SECONDS must not exceed DTN_BUFFER_SECONDS")
         if not _BITRATE.fullmatch(self.audio_bitrate):
             raise ConfigError("DTN_AUDIO_BITRATE must look like 128k")
 
@@ -184,6 +196,10 @@ def load_client_config(env: Mapping[str, str] = os.environ) -> ClientConfig:
         buffer_seconds=_read(env, "DTN_BUFFER_SECONDS", float, d.buffer_seconds),
         preroll_seconds=_read(env, "DTN_PREROLL_SECONDS", float, d.preroll_seconds),
         give_up_seconds=_read(env, "DTN_GIVE_UP_SECONDS", float, d.give_up_seconds),
+        read_attempt_seconds=_read(env, "DTN_READ_ATTEMPT_SECONDS", float, d.read_attempt_seconds),
+        retry_first_ms=_read(env, "DTN_RETRY_FIRST_MS", float, d.retry_first_ms),
+        retry_max_ms=_read(env, "DTN_RETRY_MAX_MS", float, d.retry_max_ms),
+        resume_seconds=_read(env, "DTN_RESUME_SECONDS", float, d.resume_seconds),
     )
 
 
@@ -209,3 +225,29 @@ def _require_positive(config, *names: str) -> None:
     for name in names:
         if getattr(config, name) <= 0:
             raise ConfigError(f"DTN_{name.upper()} must be positive")
+
+
+DEFAULT_PANEL_PORT = 8410
+DEFAULT_LOG_FILE = "logs/dtn.log"
+
+
+def load_log_file(env: Mapping[str, str] = os.environ) -> Path:
+    """File where every ``dtn`` command and the panel append their log
+    (``DTN_LOG_FILE``; principles P6 and P7)."""
+    value = env.get("DTN_LOG_FILE", DEFAULT_LOG_FILE).strip()
+    if not value:
+        raise ConfigError("DTN_LOG_FILE must not be empty")
+    return Path(value)
+
+
+def load_panel_port(env: Mapping[str, str] = os.environ) -> int:
+    """TCP port of the local web panel (``DTN_PANEL_PORT``).
+
+    There is no setting for the address: the panel only listens on the
+    loopback interface, because it can crash stores (decision «Cómo se usa
+    el sistema desde un navegador»).
+    """
+    port = _read(env, "DTN_PANEL_PORT", int, DEFAULT_PANEL_PORT)
+    if not 1 <= port <= 65535:
+        raise ConfigError(f"DTN_PANEL_PORT={port} is not a TCP port")
+    return port
