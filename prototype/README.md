@@ -93,8 +93,19 @@ prototype/
 │   ├── ray_cluster.py almacenamiento replicado sobre los actores
 │   ├── repair.py      agente de reparación y limpieza
 │   └── admin.py       arrancar, consultar y matar almacenes
+├── experiments/       experimentos controlados (registros en docs/experiments/)
+│   └── source_failure.py  E1: caída de una fuente durante la reproducción
 └── tests/             pruebas
     └── conftest.py    arranca una instancia local de Ray para las pruebas
+```
+
+## Experimentos
+
+Cada experimento tiene su registro en `docs/experiments/`, con la predicción escrita antes de ejecutarlo, y su script aquí. E1 (caída de una fuente durante la reproducción) tarda unos 45 min a velocidad real:
+
+```bash
+python3 -m experiments.source_failure --out ../docs/experiments/E1-resultados          # ejecutar
+python3 -m experiments.source_failure --summarize ../docs/experiments/E1-resultados    # tabla de resultados
 ```
 
 ## Dónde deja Ray sus logs
