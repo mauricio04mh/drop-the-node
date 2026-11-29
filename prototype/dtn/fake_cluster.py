@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any
 
-from dtn.cluster import Scattered
+from dtn.cluster import ReadTrace, Scattered
 from dtn.errors import Invalid, NotFound, Unavailable
 from dtn.ids import require_id, sha256_hex
 from dtn.objects import Manifest, Tombstone, decode_object, matches, validate_query
@@ -80,6 +80,18 @@ class FakeCluster:
         """The next ``put`` of ``obj_id`` writes to ``writes`` stores and then raises ``Unavailable``."""
         self._fail_after[obj_id] = writes
 
+    def corrupt(self, store: str, obj_id: str) -> None:
+        """Damage the copy of ``obj_id`` held by ``store`` (it must hold one)."""
+        with self._lock:
+            data = self._store[store].objects[obj_id]
+            self._store[store].objects[obj_id] = bytes([data[0] ^ 0xFF]) + data[1:]
+
+    def remove(self, obj_id: str) -> None:
+        """Delete every copy of ``obj_id``, as if all its replicas were lost."""
+        with self._lock:
+            for store in self._store.values():
+                store.objects.pop(obj_id, None)
+
     # --- inspection -------------------------------------------------------
 
     def holders(self, obj_id: str) -> list[str]:
@@ -133,18 +145,36 @@ class FakeCluster:
                 raise Unavailable(f"only {len(alive)} of {self.replicas} replicas confirmed", op_id=op_id)
 
     def get(self, obj_id: str, *, deadline: float, op_id: str) -> bytes:
+        data, _ = self.get_traced(obj_id, deadline=deadline, op_id=op_id)
+        return data
+
+    def get_traced(self, obj_id: str, *, deadline: float, op_id: str) -> tuple[bytes, ReadTrace]:
+        require_id(obj_id, op_id=op_id)
         if self._expired(deadline):
             raise Unavailable("deadline passed before reading", op_id=op_id)
+        order = placement_order(obj_id, self.stores)
+        preferred = order[0]
+        reason = None
+        absent = 0  # stores that answered "I do not have it"
         with self._lock:
-            alive = self._alive()
-            for name in placement_order(obj_id, alive):
+            for name in order:
+                if name in self._down:
+                    reason = reason or "error"
+                    continue
                 data = self._store[name].objects.get(obj_id)
-                if data is not None and sha256_hex(data) == obj_id:
-                    return data
-        unreachable = len(self.stores) - len(alive)
+                if data is None:
+                    absent += 1
+                    reason = reason or "error"
+                elif sha256_hex(data) != obj_id:
+                    reason = reason or "corrupt"
+                else:
+                    return data, ReadTrace(name, preferred, reason)
+        # Same rule as RayCluster: stores that were down or held a damaged
+        # copy did not answer usefully, so they count as unreachable.
+        unreachable = len(self.stores) - absent
         if unreachable < self.replicas:
             raise NotFound(f"no store has {obj_id}", op_id=op_id)
-        raise Unavailable(f"{obj_id} not found and {unreachable} stores unreachable", op_id=op_id)
+        raise Unavailable(f"{obj_id} not found and {unreachable} stores did not answer usefully", op_id=op_id)
 
     def scatter(self, method: str, *args: Any, deadline: float, op_id: str) -> Scattered:
         if method not in ("search", "tombstones"):

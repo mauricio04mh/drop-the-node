@@ -245,6 +245,53 @@ class Client:
         self.cluster.put_everywhere(sha256_hex(tombstone), tombstone, deadline=deadline, op_id=op_id)
         log.info("withdraw end op=%s ok", op_id)
 
+    # --- play -------------------------------------------------------------
+
+    def open_playback(self, track_id: str, *, headless: bool = False, output=None):
+        """Prepare a playback session (contract § 3.3); ``start()`` it to play.
+
+        Before anything sounds, fetches the manifest and looks for tombstones
+        of the track and of its original. Raises ``Invalid`` for a malformed
+        id, ``NotFound`` if the track does not exist or is withdrawn, and
+        ``Unavailable`` if the manifest cannot be fetched. If too many stores
+        are unreachable to rule out a withdrawal, the session still plays,
+        with ``withdrawal_checked = False``.
+
+        ``output`` replaces the audio output (tests use a faster clock);
+        otherwise ``headless`` chooses between the sound card and the
+        monotonic clock.
+        """
+        from dtn.playback import HeadlessOutput, PlaybackSession, SoundDeviceOutput
+
+        started_at = time.monotonic()
+        op_id = new_op_id()
+        require_id(track_id, op_id=op_id)
+        deadline = started_at + self.config.give_up_seconds
+        manifest = self.fetch_manifest(track_id, deadline=deadline, op_id=op_id)
+        found, conclusive = self._find_tombstones(track_id, manifest.original, deadline, op_id)
+        if found:
+            raise NotFound(f"track {track_id} was withdrawn: {found[0].reason}", withdrawn=True, op_id=op_id)
+        if output is None:
+            output = HeadlessOutput() if headless else SoundDeviceOutput()
+        return PlaybackSession(
+            self.cluster,
+            track_id,
+            manifest,
+            op_id=op_id,
+            withdrawal_checked=conclusive,
+            output=output,
+            buffer_seconds=self.config.buffer_seconds,
+            preroll_seconds=self.config.preroll_seconds,
+            give_up_seconds=self.config.give_up_seconds,
+            started_at=started_at,
+        )
+
+    def play(self, track_id: str, *, headless: bool = False, output=None):
+        """``open_playback`` and ``start``: returns the running session."""
+        session = self.open_playback(track_id, headless=headless, output=output)
+        session.start()
+        return session
+
     # --- shared with play -------------------------------------------------
 
     def fetch_manifest(self, track_id: str, *, deadline: float, op_id: str) -> Manifest:
@@ -265,7 +312,13 @@ class Client:
         One valid tombstone from any store is enough. Its absence only counts
         when fewer than N stores were unreachable (decision «Cómo encuentra el
         cliente la lápida de una pista»).
+
+        It waits as long as a search, ``search_timeout_ms``, never the whole
+        operation: a store that hangs, unlike one that crashed, never answers,
+        and would otherwise hold an upload, a withdrawal or the start of a
+        playback until the operation's own deadline.
         """
+        deadline = min(deadline, time.monotonic() + self.config.search_timeout_ms / 1000)
         gathered = self.cluster.scatter("tombstones", track_id, original, deadline=deadline, op_id=op_id)
         found = [
             t

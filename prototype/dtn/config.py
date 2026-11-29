@@ -96,6 +96,9 @@ class ClientConfig:
     audio_bitrate: str = "128k"
     max_upload_seconds: float = 1200
     max_upload_bytes: int = 209_715_200
+    buffer_seconds: float = 16
+    preroll_seconds: float = 4
+    give_up_seconds: float = 30
 
     def __post_init__(self):
         _require_positive(
@@ -107,7 +110,12 @@ class ClientConfig:
             "segment_seconds",
             "max_upload_seconds",
             "max_upload_bytes",
+            "buffer_seconds",
+            "preroll_seconds",
+            "give_up_seconds",
         )
+        if self.preroll_seconds > self.buffer_seconds:
+            raise ConfigError("DTN_PREROLL_SECONDS must not exceed DTN_BUFFER_SECONDS")
         if not _BITRATE.fullmatch(self.audio_bitrate):
             raise ConfigError("DTN_AUDIO_BITRATE must look like 128k")
 
@@ -173,6 +181,9 @@ def load_client_config(env: Mapping[str, str] = os.environ) -> ClientConfig:
         audio_bitrate=_read(env, "DTN_AUDIO_BITRATE", str, d.audio_bitrate),
         max_upload_seconds=_read(env, "DTN_MAX_UPLOAD_SECONDS", float, d.max_upload_seconds),
         max_upload_bytes=_read(env, "DTN_MAX_UPLOAD_BYTES", int, d.max_upload_bytes),
+        buffer_seconds=_read(env, "DTN_BUFFER_SECONDS", float, d.buffer_seconds),
+        preroll_seconds=_read(env, "DTN_PREROLL_SECONDS", float, d.preroll_seconds),
+        give_up_seconds=_read(env, "DTN_GIVE_UP_SECONDS", float, d.give_up_seconds),
     )
 
 

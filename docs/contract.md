@@ -196,7 +196,7 @@ Reproduce una pista desde los almacenes y mantiene la reproducción aunque caiga
 
 La regla que separa `NotFound` de `Unavailable` es la misma que define `complete` en `search`: solo se afirma que algo no existe cuando, si existiera, alguno de los almacenes que respondieron lo tendría (ver «Cuándo se responde «no existe» y cuándo «no disponible»»).
 
-**Durante la reproducción.** La sesión emite estos eventos, cada uno con el instante, medido con un reloj monótono, y el número de segmento:
+**Durante la reproducción.** La sesión emite estos eventos, cada uno con el instante (segundos desde que empezó la sesión, con un reloj monótono), el número de segmento y el `op_id`. Quien la usa puede suscribirse y recibirlos mientras ocurren, en orden; la orden `dtn play` y el panel muestran exactamente los mismos:
 
 | Evento | Significado |
 |---|---|
@@ -204,7 +204,12 @@ La regla que separa `NotFound` de `Unavailable` es la misma que define `complete
 | `source_switch` | Un segmento se obtuvo de un almacén que no es el primero de su orden de colocación. Cada segmento tiene su propio orden, así que ningún almacén sirve la pista entera (ver «En qué almacenes se coloca cada réplica»). Incluye el almacén preferido, el que entregó el segmento y el motivo: el preferido estaba marcado como sospechoso, respondió con error, entregó datos dañados (`Corrupt`), o la petición duplicada respondió antes (ver «De qué réplica se lee»). |
 | `stall_start` / `stall_end` | **Corte**: la salida de audio necesitó muestras y no había. `stall_end` incluye la duración del corte. |
 | `finished` | Se entregaron todos los segmentos del manifiesto. |
-| `failed` | Pasaron `DTN_GIVE_UP_SECONDS` sin conseguir un segmento. Termina con `Unavailable`. |
+| `failed` | Pasaron `DTN_GIVE_UP_SECONDS` sin conseguir un segmento (`Unavailable`), o un segmento no existe en ningún almacén (`NotFound`), lo que termina la sesión enseguida (ver «Qué hace el reproductor cuando una lectura falla»). También si la salida de audio no se puede abrir, por ejemplo sin tarjeta de sonido (`Unavailable`). Incluye la clase del error y su mensaje. |
+| `stopped` | Quien la usa la detuvo con `stop()`. |
+
+**Estado.** En cualquier momento la sesión informa de su estado (`buffering`, `playing`, `stalled` o cómo terminó), la posición de reproducción y los segundos de audio recibidos por delante de ella.
+
+**Detener.** `stop()` termina la sesión enseguida con `stopped`, libera el decodificador y la salida de audio, y deja su resumen. No es una pausa: la sesión no se reanuda.
 
 Al terminar, la sesión da un resumen: tiempo hasta el inicio, número de cortes, duración total de los cortes, número de cambios de fuente y segmentos obtenidos de cada almacén. Estos datos son la evidencia de los experimentos de la Fase 3.
 
@@ -221,6 +226,7 @@ Al terminar, la sesión da un resumen: tiempo hasta el inicio, número de cortes
 | Corrección | El audio entregado al decodificador es idéntico byte a byte a la versión guardada al subir, en orden, sin repetir y sin saltar ningún segmento; o la reproducción termina con error. |
 | Objetivo | Con como mucho 2 almacenes caídos, la reproducción no tiene cortes, siempre que se cumpla la condición del búfer. |
 | Límite | Si ninguna réplica de un segmento responde durante `DTN_GIVE_UP_SECONDS`, la reproducción termina con `Unavailable`. |
+| Límite | Si un segmento no existe en ningún almacén, la reproducción termina enseguida con `NotFound`. |
 | Límite | Si al empezar no respondieron N almacenes o más, puede sonar una pista retirada. `started` lo indica con `withdrawal_checked = false`. |
 | Semántica | Retirar la pista durante la reproducción no la interrumpe: termina normalmente. |
 
@@ -291,7 +297,7 @@ Es la forma de usar el sistema a mano y desde los guiones de experimentos (ver �
 dtn upload FILE --title T --artist A --license L     → imprime el track_id
 dtn search TEXTO                                     → una línea por pista + estado de completitud
 dtn list                                             → igual que search sin texto
-dtn play TRACK_ID [--headless]                       → eventos de la sesión, uno por línea
+dtn play TRACK_ID [--headless]                       → eventos de la sesión, uno por línea, y el resumen
 dtn withdraw TRACK_ID --reason MOTIVO
 ```
 
@@ -304,7 +310,9 @@ dtn withdraw TRACK_ID --reason MOTIVO
 | 5 | `Conflict` |
 | 1 | Cualquier otro final: un error de configuración (por ejemplo, un S o un N distintos de los de los almacenes), una operación que todavía no existe o un error del propio programa. |
 
-Toda salida tiene también una versión en JSON (`--json`) para procesarla en los experimentos.
+En `play`, el código dice cómo terminó la sesión: 0 si terminó con `finished`, el código de su error si terminó con `failed` (3 si se perdió un segmento, 4 si no hubo réplicas durante `DTN_GIVE_UP_SECONDS`) y 130 si se detuvo con Ctrl-C.
+
+Toda salida tiene también una versión en JSON (`--json`) para procesarla en los experimentos. En `play`, un objeto por evento y uno final con el resumen.
 
 ---
 

@@ -10,7 +10,8 @@ Exit codes tell a script how the operation ended without reading text:
 0 success, 2 ``Invalid``, 3 ``NotFound``, 4 ``Unavailable`` (uncertain outcome
 on upload and withdraw; also when the stores are not running), 5 ``Conflict``.
 Anything else (a configuration error, an operation that does not exist yet, a
-bug) exits with 1. Every command accepts ``--json``.
+bug) exits with 1, and ``play`` stopped with Ctrl-C with 130. Every command
+accepts ``--json``.
 
 The commands talk to the stores started with ``python -m dtn.admin start``,
 through the Ray cluster running on this machine.
@@ -24,7 +25,7 @@ from collections.abc import Callable, Sequence
 
 from dtn.client import Client, SearchResult
 from dtn.config import ConfigError, load_client_config, load_namespace, load_storage_config
-from dtn.errors import Conflict, DtnError, Invalid, NotFound, NotImplemented, Unavailable
+from dtn.errors import Conflict, DtnError, Invalid, NotFound, Unavailable
 
 EXIT_OK = 0
 EXIT_OTHER = 1
@@ -139,6 +140,54 @@ def _error_exit(exc: Exception, as_json: bool, err) -> int:
     return code
 
 
+EXIT_INTERRUPTED = 130
+
+
+def _format_event(e) -> str:
+    where = "" if e.segment is None else f" segment {e.segment}"
+    details = " ".join(f"{k}={v}" for k, v in e.data.items())
+    return f"{e.t:8.3f}s  {e.kind}{where}{'  ' + details if details else ''}"
+
+
+def _play(client: Client, args, as_json: bool, out, err) -> int:
+    """Play a track: one event per line while it plays, then the summary.
+
+    Exit code 0 when it finishes, the code of its error when it fails
+    (``Unavailable`` 4, ``NotFound`` 3 for a lost segment), and 130 when the
+    user stops it with Ctrl-C.
+    """
+    session = client.open_playback(args.track_id, headless=args.headless)
+
+    def show(event):
+        line = json.dumps(event.as_dict(), ensure_ascii=False) if as_json else _format_event(event)
+        print(line, file=out, flush=True)
+
+    session.subscribe(show)
+    session.start()
+    try:
+        summary = session.wait()
+    except KeyboardInterrupt:
+        session.stop()
+        summary = session.wait()
+    if as_json:
+        print(json.dumps({"summary": summary.as_dict()}, ensure_ascii=False), file=out)
+    else:
+        print(
+            f"{summary.outcome}: {summary.segments_delivered}/{summary.segments_total} segments, "
+            f"{summary.stalls} stalls ({summary.stall_seconds:.3f} s), {summary.source_switches} source switches, "
+            f"by store {summary.segments_by_store} [op {summary.op_id}]",
+            file=out,
+        )
+    if summary.outcome == "finished":
+        return EXIT_OK
+    if summary.outcome == "stopped":
+        return EXIT_INTERRUPTED
+    code = {"Invalid": 2, "NotFound": 3, "Unavailable": 4, "Conflict": 5}.get(summary.error, EXIT_OTHER)
+    if not as_json:
+        print(f"error: {summary.error}: {summary.message} [op {summary.op_id}]", file=err)
+    return code
+
+
 def main(argv: Sequence[str] | None = None, *, client_factory: ClientFactory = default_client,
          out=None, err=None) -> int:
     out = out or sys.stdout
@@ -146,9 +195,9 @@ def main(argv: Sequence[str] | None = None, *, client_factory: ClientFactory = d
     args = _parser().parse_args(argv)
     as_json = args.json
     try:
-        if args.command == "play":
-            raise NotImplemented("play is not implemented yet")
         client = client_factory()
+        if args.command == "play":
+            return _play(client, args, as_json, out, err)
         if args.command == "upload":
             track_id = client.upload(args.file, {"title": args.title, "artist": args.artist, "license": args.license})
             print(json.dumps({"track_id": track_id}) if as_json else track_id, file=out)

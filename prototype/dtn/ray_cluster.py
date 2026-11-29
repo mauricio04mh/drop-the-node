@@ -14,12 +14,11 @@ import logging
 import random
 import threading
 import time
-from dataclasses import dataclass
 
 import ray
 from ray.exceptions import RayActorError
 
-from dtn.cluster import Scattered
+from dtn.cluster import ReadTrace, Scattered
 from dtn.config import StorageConfig, check_cluster_params
 from dtn.detector import FailureDetector
 from dtn.errors import Corrupt, Invalid, NotFound, Unavailable
@@ -35,21 +34,6 @@ BACKOFF_MAX = 1.0
 SCATTER_METHODS = frozenset({"search", "tombstones", "inventory", "ping"})
 # Requests the repair agent sends to one chosen store.
 TARGETED_METHODS = frozenset({"put", "delete_if_older"})
-
-
-@dataclass(frozen=True)
-class ReadTrace:
-    """Who delivered an object, and why it was not the preferred store.
-
-    ``reason`` is None when the preferred store (first in placement order)
-    answered; otherwise "suspect" (it was skipped), "error" (it failed or did
-    not have the object), "corrupt" (its copy was damaged) or "hedged" (the
-    duplicate request to another store answered first).
-    """
-
-    store: str
-    preferred: str
-    reason: str | None
 
 
 class RayCluster:
