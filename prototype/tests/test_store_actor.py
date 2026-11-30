@@ -177,3 +177,56 @@ def test_client_with_another_n_cannot_connect(cluster):
     other = StorageConfig(num_stores=3, replicas=3, data_dir=cluster.config.data_dir)
     with pytest.raises(ValueError, match="DTN_REPLICAS"):
         RayCluster.connect(other, namespace=cluster.namespace)
+
+
+# Runs in its own Ray instance, started from a folder that is not prototype/.
+_ELSEWHERE_SCRIPT = """
+import os, signal, sys, time
+sys.path.insert(0, sys.argv[2])  # prototype/, only in this driver's own sys.path
+from pathlib import Path
+import ray
+from dtn import admin
+from dtn.config import StorageConfig
+
+ray.init(address="local", num_cpus=2, include_dashboard=False, log_to_driver=False,
+         namespace="elsewhere", runtime_env=admin.code_runtime_env())
+config = StorageConfig(data_dir=Path(sys.argv[1]))
+stores = admin.start_stores(config, namespace="elsewhere", timeout=120)
+agent = admin.start_repair(config, namespace="elsewhere", timeout=120)
+
+pid = ray.get(stores["store-2"].process_id.remote(), timeout=30)
+os.kill(pid, signal.SIGKILL)
+limit = time.monotonic() + 60
+while True:
+    try:
+        ray.get(stores["store-2"].ping.remote(), timeout=5)
+        break
+    except Exception:
+        assert time.monotonic() < limit, "store-2 did not come back"
+        time.sleep(0.1)
+print("STARTED", len(stores), ray.get(agent.process_id.remote(), timeout=30) > 0)
+admin.stop_stores(config, namespace="elsewhere")
+"""
+
+
+def test_stores_start_and_restart_when_launched_from_another_folder(tmp_path):
+    """Started from any folder, with prototype/ only in the driver's own
+    sys.path, the stores and the agent find the dtn package, and a store killed
+    with SIGKILL comes back. Ray would otherwise add only the driver's folder
+    to its worker processes, and the stores would die while being created.
+
+    Without PYTHONPATH, like a Ray started with ``ray start``: its worker
+    processes inherit nothing of the driver's path but what Ray passes on.
+    """
+    prototype = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", _ELSEWHERE_SCRIPT, str(tmp_path / "data"), prototype],
+        cwd=elsewhere, env=env, capture_output=True, text=True, timeout=300,
+    )
+
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "STARTED 5 True" in result.stdout

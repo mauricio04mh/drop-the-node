@@ -43,6 +43,17 @@ NAMESPACE = DEFAULT_NAMESPACE
 CLUSTER_FILE = "cluster.json"
 
 
+def code_runtime_env() -> dict:
+    """Ray runtime environment that ships the ``dtn`` package to the actor processes.
+
+    Ray adds to its worker processes only the folder the driver runs from, not
+    the driver's sys.path or PYTHONPATH, so stores started from any other folder
+    would die while being created. Ray accepts a local package only when
+    connecting, so every driver that creates actors connects with it.
+    """
+    return {"py_modules": [str(Path(__file__).resolve().parent)]}
+
+
 def start_stores(
     config: StorageConfig,
     *,
@@ -296,7 +307,7 @@ def main(argv=None) -> int:
         print(f"configuration error: {e}", file=sys.stderr)
         return 1
     try:
-        ray.init(address="auto", namespace=args.namespace, log_to_driver=False)
+        ray.init(address="auto", namespace=args.namespace, log_to_driver=False, runtime_env=code_runtime_env())
     except ConnectionError:
         print("No Ray cluster is running here. Start one with: ray start --head", file=sys.stderr)
         return 1
