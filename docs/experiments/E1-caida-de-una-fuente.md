@@ -8,15 +8,17 @@ Las predicciones de este documento se escribieron **antes** de ejecutar el exper
 
 Cinco almacenes (S = 5, N = 3) en una sola máquina, cada uno un actor de Ray en su propio proceso. Un cliente reproduce una pista sin altavoces (`HeadlessOutput` a velocidad real: el mismo reloj de 48 kHz que la tarjeta de sonido). Cuando la reproducción va por el segundo 12, se provoca un fallo en uno o varios almacenes.
 
-| Caso | Fallo | Qué representa |
-|---|---|---|
-| F0 | Ninguno | Referencia |
-| F1 | `kill -9` del almacén que más segmentos sirve, en el segundo 13: a mitad de camino entre dos peticiones, sin ninguna lectura pendiente | Caída de proceso; Ray lo reinicia |
-| F2 | `kill -9` del almacén preferido de un segmento, 50 ms de audio antes de que se pida | Caída de proceso que la reproducción sí llega a ver |
-| F3 | Se quita para siempre el almacén que más segmentos sirve (`ray.kill(no_restart=True)`) | Caída sin vuelta |
-| F4 | Se congela el almacén que más segmentos sirve (`SIGSTOP`) durante 12 s y luego se reanuda (`SIGCONT`) | Almacén colgado o aislado por la red, y curación |
-| F5 | Se quitan para siempre dos almacenes a la vez | El máximo que se promete tolerar (F = 2) |
-| F6 | Se quitan para siempre los tres almacenes que guardan un mismo segmento todavía no pedido | Más allá de lo prometido: el límite |
+| Caso | Fallo | Qué representa | Fallo del «Modelo de fallos» (`decisions.md`) |
+|---|---|---|---|
+| F0 | Ninguno | Referencia | — |
+| F1 | `kill -9` del almacén que más segmentos sirve, en el segundo 13: a mitad de camino entre dos peticiones, sin ninguna lectura pendiente | Caída de proceso; Ray lo reinicia | Caída de proceso con recuperación |
+| F2 | `kill -9` del almacén preferido de un segmento, 50 ms de audio antes de que se pida | Caída de proceso que la reproducción sí llega a ver | Caída de proceso con recuperación |
+| F3 | Se quita para siempre el almacén que más segmentos sirve (`ray.kill(no_restart=True)`) | Caída sin vuelta | Almacén inaccesible durante toda la reproducción |
+| F4 | Se congela el almacén que más segmentos sirve (`SIGSTOP`) durante 12 s y luego se reanuda (`SIGCONT`) | Almacén colgado o aislado por la red, y curación | Almacén inaccesible, y lentitud sin límite, que luego se cura |
+| F5 | Se quitan para siempre dos almacenes a la vez | El máximo que se promete tolerar (F = 2) | Dos almacenes inaccesibles a la vez |
+| F6 | Se quitan para siempre los tres almacenes que guardan un mismo segmento todavía no pedido | Más allá de lo prometido: el límite | Tres inaccesibles: fuera de lo prometido, para comprobar el límite |
+
+Quitar un almacén para siempre (F3, F5, F6) es la forma de que no responda durante toda la reproducción. El modelo de fallos lo trata igual que uno inaccesible: «para el cliente, un almacén que no responde es indistinguible de uno caído». La diferencia es que aquí cada petición falla enseguida con un error, en vez de quedarse sin respuesta como en F4. Que el almacén no vuelva no es un fallo del modelo, porque los almacenes se reinician sin límite, y el experimento no depende de ello: termina antes de que nada pudiera volver.
 
 «El almacén que más segmentos sirve» es el primero del orden de colocación para más segmentos de los que faltan por pedir; así el fallo afecta al mayor número de lecturas.
 

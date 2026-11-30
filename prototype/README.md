@@ -45,9 +45,14 @@ python3 -m dtn.admin start           # arranca los almacenes y el agente (si ya 
 python3 -m dtn.admin status          # pregunta a cada almacén y muestra la última ronda de reparación
 python3 -m dtn.admin repair          # ejecuta ahora una ronda de reparación
 python3 -m dtn.admin crash store-2   # mata con SIGKILL el proceso de un almacén (o del agente: repair)
+python3 -m dtn.admin freeze store-2  # lo congela (SIGSTOP): vivo pero sin responder
+python3 -m dtn.admin resume store-2  # lo reanuda (SIGCONT)
+python3 -m dtn.admin corrupt store-2 ID_DE_OBJETO  # daña en disco su copia de un objeto
 python3 -m dtn.admin stop            # elimina los almacenes y el agente; los datos quedan en disco
 ray stop
 ```
+
+Si `ray start --head` se queda esperando con «Failed to connect to GCS at address …:6379», otro programa ocupa el puerto 6379; suele ser un Redis instalado, que usa ese mismo puerto por defecto (`ss -ltn | grep 6379` lo muestra). Basta con usar otro: `ray start --head --port=6380`. Las órdenes encuentran el Ray de la máquina sea cual sea su puerto.
 
 Cada almacén guarda sus objetos en `DTN_DATA_DIR/<nombre>` (por defecto `./data`). La primera vez, `start` guarda S y N en `DTN_DATA_DIR/cluster.json`, y después se niega a arrancar con otros valores. Un cliente que se conecta con otro `DTN_NUM_STORES` u otro `DTN_REPLICAS` que los almacenes también se detiene con un error. Tras un `crash`, Ray lo vuelve a arrancar solo y el almacén reconstruye su índice desde disco; `status` lo muestra con una encarnación nueva.
 
@@ -64,9 +69,18 @@ python3 -m dtn play TRACK_ID              # suena por los altavoces; Ctrl-C la d
 python3 -m dtn play TRACK_ID --headless   # mismo reloj y mismos eventos, sin sonido
 ```
 
-`play` muestra cada evento de la reproducción mientras ocurre (`started`, `source_switch`, `stall_start`/`stall_end`, `finished`, `failed`) y al final un resumen con los cortes, los cambios de fuente y los segmentos que entregó cada almacén. Para ver la tolerancia a fallos, en otra terminal: `python3 -m dtn.admin crash store-2` mientras suena.
+`play` muestra cada evento de la reproducción mientras ocurre (`started`, `segment_received`, `source_switch`, `stall_start`/`stall_end`, `paused`/`resumed`, `finished`, `failed`, `stopped`) y al final un resumen con los cortes, los cambios de fuente y los segmentos que entregó cada almacén. Para ver la tolerancia a fallos, lo más cómodo es el panel (abajo). Ojo: un `python3 -m dtn.admin crash store-2` mientras suena casi nunca se nota, porque Ray reinicia el almacén en 0,5 s (experimento E1).
 
-Las órdenes se conectan a los almacenes arrancados con `python3 -m dtn.admin start` (ver «Arrancar los almacenes»); si no hay ninguno en marcha, lo dicen y terminan con el código 4. Todas admiten `--json`, y el código de salida indica cómo terminó la operación (ver `docs/contract.md` § 6). La configuración se lee de las variables `DTN_*` (ver «Parámetros» en `docs/decisions.md`); `DTN_RAY_NAMESPACE` elige el espacio de nombres de Ray, `dtn` por defecto.
+Las órdenes se conectan a los almacenes arrancados con `python3 -m dtn.admin start` (ver «Arrancar los almacenes»); si no hay ninguno en marcha, lo dicen y terminan con el código 4. Todas admiten `--json`, y el código de salida indica cómo terminó la operación (ver `docs/contract.md` § 6). Cada orden deja su registro (configuración y operaciones con su `op_id`) en `logs/dtn.log`, o donde diga `DTN_LOG_FILE`; con `-v` también se ve en la terminal. La configuración se lee de las variables `DTN_*` (ver «Parámetros» en `docs/decisions.md`); `DTN_RAY_NAMESPACE` elige el espacio de nombres de Ray, `dtn` por defecto.
+
+## Panel web
+
+```bash
+python3 -m dtn.panel              # y abre http://127.0.0.1:8410
+python3 -m dtn.panel --headless   # sin sonido, por ejemplo en una máquina sin tarjeta de sonido
+```
+
+«Escuchar» busca, sube, reproduce, pausa, detiene y retira pistas; «Sistema» muestra los almacenes, provoca en ellos los fallos del modelo de fallos (`kill -9`, congelar y reanudar, dañar una copia) y lanza la reparación, y, con una pista sonando, qué almacén entrega cada segmento, los cambios de fuente, el búfer y los cortes. El audio suena desde el proceso del panel, no desde el navegador. Solo acepta conexiones de esta máquina. Cómo se usa cada vista y un recorrido para demostrar cada fallo: `docs/panel.md`. Necesita los almacenes en marcha, como las órdenes; el puerto se cambia con `DTN_PANEL_PORT`. Su registro (configuración, órdenes recibidas y fallos provocados) sale por la terminal y se añade a `logs/dtn.log`, el mismo archivo que el de las órdenes.
 
 ## Estructura
 
@@ -85,6 +99,8 @@ prototype/
 │   ├── client.py      upload, search, list, withdraw y apertura de play
 │   ├── playback.py    motor de reproducción: ventana, decodificación, salida y eventos
 │   ├── cli.py         la orden dtn (python3 -m dtn)
+│   ├── panel.py       panel web local (python3 -m dtn.panel)
+│   ├── panel_static/  la página del panel: index.html y panel.js
 │   ├── config.py      configuración del almacenamiento y del cliente (P6)
 │   ├── store.py       un almacén: disco, integridad y antigüedad, sin Ray
 │   ├── store_actor.py el almacén como actor de Ray

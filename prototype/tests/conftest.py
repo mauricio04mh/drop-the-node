@@ -17,3 +17,9 @@ def ray_runtime():
     )
     yield
     ray.shutdown()
+
+
+@pytest.fixture(autouse=True)
+def _log_to_a_temporary_file(tmp_path, monkeypatch):
+    """Commands under test log to a file of their own, never to logs/dtn.log."""
+    monkeypatch.setenv("DTN_LOG_FILE", str(tmp_path / "logs" / "dtn.log"))
