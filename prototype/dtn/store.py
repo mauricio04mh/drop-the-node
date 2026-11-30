@@ -167,15 +167,7 @@ class StoreCore:
         with self._request("inventory", None, op_id):
             now = self._clock()
             with self._lock:
-                return [
-                    {
-                        "id": obj_id,
-                        "bytes": e.size,
-                        "age_seconds": now - e.written,
-                        "kind": self._kind(obj_id),
-                    }
-                    for obj_id, e in self._entries.items()
-                ]
+                return self._inventory_locked(now)
 
     def search(self, query: str, *, op_id: str | None = None) -> dict:
         with self._request("search", None, op_id):
@@ -189,10 +181,43 @@ class StoreCore:
                     for track_id, m in manifests
                     if self._matches(m, query)
                 ],
-                "tombstoned": [
-                    {"track_id": t.track_id, "original": t.original} for t in tombstones
-                ],
+                "tombstoned": self._tombstoned(tombstones),
             }
+
+    def survey(self, *, op_id: str | None = None) -> dict:
+        """The inventory, every manifest and every tombstone, in one answer.
+
+        One request instead of an inventory followed by a search: a store that
+        hangs then costs the repair agent one timeout, not the whole survey.
+        Taken under one lock, so every manifest the inventory lists is among
+        the manifests returned (``put`` adds the entry and indexes it together).
+        """
+        with self._request("survey", None, op_id):
+            now = self._clock()
+            with self._lock:
+                inventory = self._inventory_locked(now)
+                manifests = list(self._manifests.items())
+                tombstones = list(self._tombstones.values())
+            return {
+                "inventory": inventory,
+                "manifests": [{"track_id": track_id, "manifest": m} for track_id, m in manifests],
+                "tombstoned": self._tombstoned(tombstones),
+            }
+
+    def _inventory_locked(self, now: float) -> list[dict]:
+        return [
+            {
+                "id": obj_id,
+                "bytes": e.size,
+                "age_seconds": now - e.written,
+                "kind": self._kind(obj_id),
+            }
+            for obj_id, e in self._entries.items()
+        ]
+
+    @staticmethod
+    def _tombstoned(tombstones) -> list[dict]:
+        return [{"track_id": t.track_id, "original": t.original} for t in tombstones]
 
     def tombstones(self, track_id: str, original: str, *, op_id: str | None = None) -> list:
         with self._request("tombstones", track_id, op_id):

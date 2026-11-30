@@ -2,8 +2,8 @@
 
 Anti-entropy by comparing inventories. Each round:
 
-1. Survey: ask every store for its inventory and for all its manifests and
-   tombstones (``search("")``; the empty query matches every manifest).
+1. Survey: ask every store, in one request (``survey``), for its inventory
+   and all its manifests and tombstones.
 2. Mark: every object referenced by a manifest that is not withdrawn (its
    segments, its initial segment and its original) is in use.
 3. Restore: an object with fewer than N replicas is copied, from a replica
@@ -176,15 +176,14 @@ class Repairer:
         return presumed
 
     def _survey(self, op_id: str) -> _Survey:
-        deadline = time.monotonic() + self._cluster.detector.timeout_cap
-        # Inventory first: any manifest it lists is already indexed, so the
-        # search that follows returns it too.
-        inventories = self._cluster.scatter("inventory", deadline=deadline, op_id=op_id)
-        searches = self._cluster.scatter("search", "", deadline=deadline, op_id=op_id)
-        answered = tuple(
-            s for s in self._cluster.stores if s in inventories.responses and s in searches.responses
+        # One request per store: a store that hangs only leaves itself out.
+        # Two requests sharing one deadline let a hung store use it all up
+        # in the first, and then no store answered the second.
+        surveys = self._cluster.scatter(
+            "survey", deadline=time.monotonic() + self._cluster.detector.timeout_cap, op_id=op_id
         )
-        unreachable = tuple(s for s in self._cluster.stores if s not in answered)
+        answered = tuple(s for s in self._cluster.stores if s in surveys.responses)
+        unreachable = surveys.unreachable
 
         holders: dict = {}
         kinds: dict = {}
@@ -192,10 +191,10 @@ class Repairer:
         withdrawn_tracks: set = set()
         withdrawn_originals: set = set()
         for store in answered:
-            for entry in inventories.responses[store]:
+            found = surveys.responses[store]
+            for entry in found["inventory"]:
                 holders.setdefault(entry["id"], {})[store] = entry
                 kinds[entry["id"]] = entry["kind"]
-            found = searches.responses[store]
             for item in found["manifests"]:
                 manifests[item["track_id"]] = item["manifest"]
             for t in found["tombstoned"]:

@@ -192,6 +192,46 @@ def test_search_filters_manifests_and_returns_every_tombstone(open_store):
     assert result["tombstoned"] == [{"track_id": OTHER_ID, "original": OTHER_ID}]
 
 
+def test_survey_returns_the_inventory_every_manifest_and_every_tombstone(open_store):
+    store = open_store()
+    a_id, a = stored(make_manifest("Lluvia", "Ana"))
+    b_id, b = stored(make_manifest("Sol", "Beto"))
+    t_id, t = stored(Tombstone(OTHER_ID, OTHER_ID, ""))
+    seg_id, seg = stored(b"audio")
+    for obj_id, data in ((a_id, a), (b_id, b), (t_id, t), (seg_id, seg)):
+        store.put(obj_id, data)
+
+    survey = store.survey()
+
+    assert {e["id"]: e["kind"] for e in survey["inventory"]} == {
+        e["id"]: e["kind"] for e in store.inventory()
+    }
+    assert sorted(m["track_id"] for m in survey["manifests"]) == sorted([a_id, b_id])
+    assert survey["tombstoned"] == [{"track_id": OTHER_ID, "original": OTHER_ID}]
+
+
+def test_survey_lists_every_manifest_its_inventory_lists_while_uploads_go_on(open_store):
+    """The repair agent marks in use what the manifests refer to; a manifest
+    in the inventory but missing from the manifests would leave its audio
+    looking unused."""
+    store = open_store()
+    done = threading.Event()
+
+    def upload():
+        for i in range(200):
+            man_id, man = stored(make_manifest(f"Pista {i}", "Ana"))
+            store.put(man_id, man)
+        done.set()
+
+    writer = threading.Thread(target=upload)
+    writer.start()
+    while not done.is_set():
+        survey = store.survey()
+        listed = {e["id"] for e in survey["inventory"] if e["kind"] == "manifest"}
+        assert listed <= {m["track_id"] for m in survey["manifests"]}
+    writer.join()
+
+
 def test_search_rejects_an_overlong_query(open_store):
     with pytest.raises(Invalid):
         open_store().search("x" * 201)
