@@ -59,6 +59,9 @@ class Box:
     def fail_unavailable(self):
         raise Unavailable("store is busy", saturated=True, op_id="op-7")
 
+    def blob(self, size):
+        return b"x" * size
+
 
 def test_actor_keeps_state_between_calls(ray_runtime):
     """An actor remembers what earlier calls stored in its memory."""
@@ -125,6 +128,34 @@ def test_application_error_reaches_the_driver_with_its_class_and_fields(ray_runt
         ray.get(box.fail_unavailable.remote(), timeout=10)
     assert excinfo.value.saturated is True
     assert excinfo.value.op_id == "op-7"
+
+
+def test_small_results_travel_in_the_reply_and_large_ones_through_the_object_store(ray_runtime):
+    """A result of up to 100 KiB arrives inside the reply and is kept in the
+    caller's own memory; a larger one stays in the machine's shared object
+    store, and only a reference arrives.
+
+    Segments (about 32 KB), manifests and tombstones travel inside the
+    message; the original file of an upload does not. The check reads an
+    internal counter of Ray, so a new version of Ray may need a new way to
+    measure it.
+    """
+    box = Box.remote()
+    ray.get(box.pid.remote())
+    caller = ray._private.worker.global_worker.core_worker
+
+    def own_memory_growth(size):
+        before = caller.get_local_memory_store_bytes_used()
+        ref = box.blob.remote(size)
+        ray.wait([ref], timeout=10, fetch_local=False)
+        return caller.get_local_memory_store_bytes_used() - before, ref
+
+    small, _ = own_memory_growth(32_000)
+    large, large_ref = own_memory_growth(500_000)
+
+    assert small >= 32_000
+    assert large < 1_000
+    assert len(ray.get(large_ref, timeout=10)) == 500_000
 
 
 def _crash(pid):
@@ -374,3 +405,125 @@ def test_named_actor_is_reachable_from_another_process(ray_runtime):
 
     assert result.returncode == 0, result.stderr[-2000:]
     assert f"PID {pid}" in result.stdout
+
+
+# Runs in its own Ray instance, so that nothing but this driver decides the
+# Python path of its worker processes.
+_CODE_PATH_SCRIPT = """
+import sys, ray
+sys.path.insert(0, sys.argv[1])  # a folder only in the driver's sys.path
+
+ray.init(address="local", num_cpus=1, include_dashboard=False, log_to_driver=False)
+
+@ray.remote
+def importable(name):
+    import importlib
+    try:
+        importlib.import_module(name)
+        return True
+    except ImportError:
+        return False
+
+print("IMPORTABLE", ray.get(importable.remote("in_cwd")), ray.get(importable.remote("in_sys_path")))
+"""
+
+
+def test_workers_import_code_from_the_driver_folder_not_its_sys_path(tmp_path):
+    """Ray adds the folder the driver runs from to its workers' Python path,
+    not the rest of the driver's sys.path or PYTHONPATH.
+
+    Store actors import ``dtn`` in their own processes, so every command that
+    starts or creates them runs from ``prototype/``. Run from elsewhere, the
+    stores die while being created.
+    """
+    here, elsewhere = tmp_path / "here", tmp_path / "elsewhere"
+    here.mkdir()
+    elsewhere.mkdir()
+    (here / "in_cwd.py").write_text("")
+    (elsewhere / "in_sys_path.py").write_text("")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+
+    result = subprocess.run(
+        [sys.executable, "-c", _CODE_PATH_SCRIPT, str(elsewhere)],
+        cwd=here, env=env, capture_output=True, text=True, timeout=180,
+    )
+
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "IMPORTABLE True False" in result.stdout
+
+
+def test_detached_actor_outlives_the_driver_that_created_it(ray_runtime):
+    """A detached actor keeps running after its creator exits; a normal one
+    dies with it.
+
+    `python -m dtn.admin start` is a driver that exits at once, so the stores
+    and the agent are detached: otherwise they would die with the command.
+    """
+    code = (
+        "import os, ray\n"
+        f"ray.init(address='auto', namespace='{RAY_NAMESPACE}', log_to_driver=False)\n"
+        "@ray.remote\n"
+        "class Keeper:\n"
+        "    def pid(self):\n"
+        "        return os.getpid()\n"
+        "kept = Keeper.options(name='kept', lifetime='detached').remote()\n"
+        "owned = Keeper.options(name='owned').remote()\n"
+        "print('PID', ray.get(kept.pid.remote()), ray.get(owned.pid.remote()))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    line = next(l for l in result.stdout.splitlines() if l.startswith("PID "))
+    kept_pid = int(line.split()[1])
+
+    kept = ray.get_actor("kept")
+    assert ray.get(kept.pid.remote(), timeout=10) == kept_pid
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            ray.get(ray.get_actor("owned").pid.remote(), timeout=10)
+        except (ValueError, RayActorError):
+            break  # gone: no longer registered, or registered but dead
+        assert time.monotonic() < deadline, "the non-detached actor outlived its creator"
+        time.sleep(0.2)
+    ray.kill(kept)
+
+
+def test_get_if_exists_returns_the_running_actor_instead_of_a_new_one(ray_runtime):
+    """Creating a named actor twice fails, unless get_if_exists is set: then
+    the second call returns the actor already running, with its memory.
+
+    `python -m dtn.admin start` relies on this to be safe to repeat.
+    """
+    first = Box.options(name="once", get_if_exists=True).remote()
+    ray.get(first.put.remote("k", "v"))
+    with pytest.raises(ValueError):
+        Box.options(name="once").remote()
+
+    second = Box.options(name="once", get_if_exists=True).remote()
+
+    assert ray.get(second.pid.remote()) == ray.get(first.pid.remote())
+    assert ray.get(second.keys.remote()) == ["k"]  # the constructor did not run again
+    ray.kill(first)
+
+
+def test_actor_without_cpus_starts_when_every_cpu_is_taken(ray_runtime):
+    """While other actors reserve every CPU Ray counts, an actor that asks for
+    one, or uses the default, waits; one with num_cpus=0 starts at once.
+
+    Stores and the agent use num_cpus=0, so they start no matter how many
+    CPUs Ray counts or what else is running.
+    """
+    free = int(ray.available_resources().get("CPU", 0))
+    blockers = [Box.options(num_cpus=1).remote() for _ in range(free)]
+    ray.get([b.pid.remote() for b in blockers], timeout=30)
+    waiting = [Box.options(num_cpus=1).remote(), Box.remote()]
+
+    for actor in waiting:
+        with pytest.raises(GetTimeoutError):
+            ray.get(actor.pid.remote(), timeout=3)
+    assert ray.get(Box.options(num_cpus=0).remote().pid.remote(), timeout=10) > 0
+
+    for actor in blockers + waiting:
+        ray.kill(actor)
