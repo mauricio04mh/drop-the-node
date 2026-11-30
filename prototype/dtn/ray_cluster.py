@@ -31,7 +31,7 @@ log = logging.getLogger("dtn.cluster")
 BACKOFF_FIRST = 0.02
 BACKOFF_MAX = 1.0
 
-SCATTER_METHODS = frozenset({"search", "tombstones", "inventory", "ping"})
+SCATTER_METHODS = frozenset({"search", "tombstones", "inventory", "survey", "ping"})
 # Requests the repair agent sends to one chosen store.
 TARGETED_METHODS = frozenset({"put", "delete_if_older"})
 

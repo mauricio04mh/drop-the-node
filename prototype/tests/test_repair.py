@@ -161,6 +161,29 @@ def test_a_silent_store_keeps_its_replicas_until_it_is_lost(setup):
     assert not repairer.loss_pending()
 
 
+def test_a_hung_store_leaves_out_only_itself(setup, tmp_path):
+    """A frozen store (SIGSTOP) never answers, unlike a crashed one, which
+    fails at once. The round still counts the other four and restores the
+    replica they miss."""
+    handles, cluster, repairer, config, namespace = setup()
+    seg = obj(b"segment")
+    track(handles, cluster, seg)
+    repairer.run_round()  # the agent has seen every store answering
+    order = placement_order(seg[0], STORES)
+    lose_replica(handles, order[0], seg[0], tmp_path)
+    hung = order[3]  # holds no replica of the segment
+    admin.freeze_store(config, hung, namespace=namespace)
+    try:
+        report = repairer.run_round()
+    finally:
+        admin.resume_store(config, hung)
+
+    assert report.unreachable == (hung,)
+    assert report.presumed == (hung,)
+    assert report.copies_made == 1
+    assert holders(handles, seg[0]) == sorted(order[:3])
+
+
 def test_tombstones_are_copied_to_every_store(setup):
     handles, cluster, repairer, _, _ = setup()
     tomb_id, tomb = obj(Tombstone(codec_stub.OTHER_ID, codec_stub.OTHER_ID, ""))

@@ -83,6 +83,9 @@ class StoreActor:
     def search(self, query: str, op_id: str | None = None) -> dict:
         return self._core.search(query, op_id=op_id)
 
+    def survey(self, op_id: str | None = None) -> dict:
+        return self._core.survey(op_id=op_id)
+
     def tombstones(self, track_id: str, original: str, op_id: str | None = None) -> list:
         return self._core.tombstones(track_id, original, op_id=op_id)
 

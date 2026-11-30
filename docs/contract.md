@@ -372,7 +372,7 @@ Entrega un objeto.
 
 #### `inventory() → [{id, bytes, age_seconds, kind}]`
 
-Lista los objetos que guarda: su tamaño, su antigüedad, con la definición de `delete_if_older`, y su tipo: `manifest`, `tombstone` o `data` (segmentos y originales). El agente de reparación necesita el tipo para copiar las lápidas a todos los almacenes y para no borrar nunca manifiestos ni lápidas. No incluye los objetos en cuarentena. Es una foto: un objeto escrito mientras se responde puede aparecer o no. La usa el agente de reparación (ver «Cómo se recupera la redundancia perdida»).
+Lista los objetos que guarda: su tamaño, su antigüedad, con la definición de `delete_if_older`, y su tipo: `manifest`, `tombstone` o `data` (segmentos y originales). El agente de reparación necesita el tipo para copiar las lápidas a todos los almacenes y para no borrar nunca manifiestos ni lápidas. No incluye los objetos en cuarentena. Es una foto: un objeto escrito mientras se responde puede aparecer o no. El agente de reparación la recibe dentro de `survey`; sola, la usan los guiones de diagnóstico.
 
 #### `search(query) → {manifests: [{track_id, manifest}], tombstoned: [{track_id, original}]}`
 
@@ -381,6 +381,14 @@ Aplica la regla de búsqueda a sus manifiestos (ver «Cómo se busca una pista»
 | Error | Cuándo |
 |---|---|
 | `Invalid` | Consulta de más de 200 caracteres. |
+| `Unavailable` | Saturación. |
+
+#### `survey() → {inventory: [{id, bytes, age_seconds, kind}], manifests: [{track_id, manifest}], tombstoned: [{track_id, original}]}`
+
+Devuelve en una sola respuesta todo lo que el agente de reparación necesita de un almacén: su inventario, con el formato de `inventory`, todos sus manifiestos y el `track_id` y el `original` de todas sus lápidas, como `search` con la consulta vacía. Las tres partes se toman en el mismo instante, así que todo manifiesto que aparece en el inventario está también entre los manifiestos devueltos: si faltara, sus segmentos parecerían sin uso. Es una sola petición para que un almacén que no responde solo le cueste al agente un plazo y solo se quede fuera él (ver «Cómo se recupera la redundancia perdida»).
+
+| Error | Cuándo |
+|---|---|
 | `Unavailable` | Saturación. |
 
 #### `tombstones(track_id, original) → [tombstone]`
