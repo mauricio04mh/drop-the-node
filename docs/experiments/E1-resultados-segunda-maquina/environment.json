@@ -1,0 +1,12 @@
+{
+  "python": "3.12.3",
+  "ray": "2.58.0",
+  "ffmpeg": "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+  "cpus": 12,
+  "fault_at_position": 12.0,
+  "f1_at_position": 13.0,
+  "hang_seconds": 12.0,
+  "track_seconds": 60,
+  "config": {}
+}
