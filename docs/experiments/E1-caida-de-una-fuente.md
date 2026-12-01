@@ -121,6 +121,12 @@ Los almacenes víctima y los segmentos afectados son los mismos en las 5 repetic
 | `ray.kill(no_restart=True)` | Marcó el actor como muerto: las llamadas fallan enseguida. La primera lectura afectada, contando el cambio a otra réplica, tardó 2,3–4,8 ms | Un `error` y después `suspect` |
 | `SIGSTOP` | Nada: no detecta un proceso colgado; las llamadas quedan esperando | Solo las peticiones duplicadas lo evitan. Lo descubre nuestro código, no Ray |
 
+### Segunda ejecución, en otra máquina
+
+`E1-resultados-segunda-maquina/` contiene el mismo experimento ejecutado después en una máquina de 12 CPU, con Python 3.12, Ray 2.58 y `ffmpeg` 6.1.1, con 2 repeticiones por caso (14 ejecuciones). Los resultados son los mismos: 0 cortes en todos los casos con hasta 2 almacenes caídos, audio idéntico en todos los `finished`, y F6 termina con `Unavailable` (el corte empieza en t = 30,0 s, la sesión termina en t = 44,1 s con 15 de 31 segmentos entregados). Los cambios de fuente tras el fallo coinciden con la tabla (F2: 1; F3: 8; F4: 3; F5: 13), y Ray devolvió el almacén en 0,52 s en F1 y F2.
+
+La única diferencia es la ráfaga del arranque: en F0 no hubo ningún cambio de fuente al arrancar (en la primera máquina, 2–5). Con 12 CPU las lecturas simultáneas del inicio compiten menos y no superan el retraso de duplicación, lo que es coherente con la explicación del hallazgo 1.
+
 ## Conclusión
 
 - **La corrección se cumplió en las 35 ejecuciones.** Siempre que terminó con `finished`, el audio entregado fue idéntico byte a byte al guardado. Cuando no se pudo (F6), la sesión terminó con `Unavailable` sin saltar ni entregar ningún segmento incorrecto.

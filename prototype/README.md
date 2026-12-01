@@ -102,6 +102,7 @@ prototype/
 │   ├── panel.py       panel web local (python3 -m dtn.panel)
 │   ├── panel_static/  la página del panel: index.html y panel.js
 │   ├── config.py      configuración del almacenamiento y del cliente (P6)
+│   ├── logs.py        registro de las órdenes y del panel (P7)
 │   ├── store.py       un almacén: disco, integridad y antigüedad, sin Ray
 │   ├── store_actor.py el almacén como actor de Ray
 │   ├── placement.py   orden de colocación de cada objeto
@@ -110,18 +111,28 @@ prototype/
 │   ├── repair.py      agente de reparación y limpieza
 │   └── admin.py       arrancar, consultar y matar almacenes
 ├── experiments/       experimentos controlados (registros en docs/experiments/)
-│   └── source_failure.py  E1: caída de una fuente durante la reproducción
+│   ├── source_failure.py      E1: caída de una fuente durante la reproducción
+│   └── concurrent_clients.py  E2: varios clientes a la vez durante la caída de un almacén
 └── tests/             pruebas
     └── conftest.py    arranca una instancia local de Ray para las pruebas
 ```
 
 ## Experimentos
 
-Cada experimento tiene su registro en `docs/experiments/`, con la predicción escrita antes de ejecutarlo, y su script aquí. E1 (caída de una fuente durante la reproducción) tarda unos 45 min a velocidad real:
+Cada experimento tiene su registro en `docs/experiments/`, con la predicción escrita antes de ejecutarlo, y su script aquí. Hay que pararlo todo antes (`python3 -m dtn.admin stop`), porque cada script arranca su propio Ray local.
+
+E1 (caída de una fuente durante la reproducción, un cliente) tarda unos 45 min a velocidad real:
 
 ```bash
 python3 -m experiments.source_failure --out ../docs/experiments/E1-resultados          # ejecutar
 python3 -m experiments.source_failure --summarize ../docs/experiments/E1-resultados    # tabla de resultados
+```
+
+E2 (1, 4 y 8 clientes a la vez, cada uno un proceso aparte, durante la caída de uno o dos almacenes) tarda unos 35 min y necesita unos 4 GB de memoria libre con 8 clientes; `--clients 1,4` evita el caso de 8:
+
+```bash
+python3 -m experiments.concurrent_clients --out ../docs/experiments/E2-resultados          # ejecutar
+python3 -m experiments.concurrent_clients --summarize ../docs/experiments/E2-resultados    # tablas de resultados
 ```
 
 ## Dónde deja Ray sus logs
