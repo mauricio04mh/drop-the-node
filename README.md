@@ -13,6 +13,18 @@ Proyecto final de **Sistemas Distribuidos 2026**, Facultad de Matemática y Comp
 | Mauricio Medina Hernández | C412 |
 | Guillermo Hughes Cardona | C411 |
 
+## Documentación
+
+- [Arquitectura](docs/architecture.md): los procesos y cómo se comunican.
+- [Contrato](docs/contract.md): lo que el sistema promete a quien lo usa.
+- [Decisiones de diseño](docs/decisions.md): cada problema, las soluciones valoradas y la elegida.
+- [Principios](docs/principles.md): las reglas que guían el diseño.
+- [Dependencias del middleware](docs/middleware.md): qué pide el sistema a Ray y qué no.
+- Experimentos: [E1, caída de una fuente](docs/experiments/E1-caida-de-una-fuente.md) y [E2, varios clientes](docs/experiments/E2-varios-clientes.md).
+- [Panel web](docs/panel.md): cómo usarlo y un recorrido para provocar cada fallo.
+- [Prototipo](prototype/README.md): instalación, uso y pruebas.
+- [Uso de inteligencia artificial](AI_USE.md).
+
 ## Tema: P10 · Servicio de transmisión multimedia tolerante a fallos
 
 Texto del catálogo oficial de proyectos de la asignatura:
