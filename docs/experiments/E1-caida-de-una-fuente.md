@@ -4,19 +4,21 @@ Experimento controlado de la Fase 1. Pone a prueba la garantía central del P10,
 
 Las predicciones de este documento se escribieron **antes** de ejecutar el experimento.
 
+**Escenarios del curso:** F0 (línea base), F1 (crash de un proceso), F2 (crash y restart) y F3 (nodo lento), con la carga W1 (un cliente, una operación cada vez) y W8 (tarea larga: la reproducción dura 60 s y el fallo ocurre en mitad). Los identificadores F0–F6 de este documento son **propios del experimento** y solo F0 coincide con el vocabulario común del curso; la tabla de casos da la correspondencia.
+
 ## Escenario
 
 Cinco almacenes (S = 5, N = 3) en una sola máquina, cada uno un actor de Ray en su propio proceso. Un cliente reproduce una pista sin altavoces (`HeadlessOutput` a velocidad real: el mismo reloj de 48 kHz que la tarjeta de sonido). Cuando la reproducción va por el segundo 12, se provoca un fallo en uno o varios almacenes.
 
-| Caso | Fallo | Qué representa | Fallo del «Modelo de fallos» (`decisions.md`) |
-|---|---|---|---|
-| F0 | Ninguno | Referencia | — |
-| F1 | `kill -9` del almacén que más segmentos sirve, en el segundo 13: a mitad de camino entre dos peticiones, sin ninguna lectura pendiente | Caída de proceso; Ray lo reinicia | Caída de proceso con recuperación |
-| F2 | `kill -9` del almacén preferido de un segmento, 50 ms de audio antes de que se pida | Caída de proceso que la reproducción sí llega a ver | Caída de proceso con recuperación |
-| F3 | Se quita para siempre el almacén que más segmentos sirve (`ray.kill(no_restart=True)`) | Caída sin vuelta | Almacén inaccesible durante toda la reproducción |
-| F4 | Se congela el almacén que más segmentos sirve (`SIGSTOP`) durante 12 s y luego se reanuda (`SIGCONT`) | Almacén colgado o aislado por la red, y curación | Almacén inaccesible, y lentitud sin límite, que luego se cura |
-| F5 | Se quitan para siempre dos almacenes a la vez | El máximo que se promete tolerar (F = 2) | Dos almacenes inaccesibles a la vez |
-| F6 | Se quitan para siempre los tres almacenes que guardan un mismo segmento todavía no pedido | Más allá de lo prometido: el límite | Tres inaccesibles: fuera de lo prometido, para comprobar el límite |
+| Caso | Fallo | Qué representa | Fallo del «Modelo de fallos» (`decisions.md`) | Escenario del curso |
+|---|---|---|---|---|
+| F0 | Ninguno | Referencia | — | F0, línea base |
+| F1 | `kill -9` del almacén que más segmentos sirve, en el segundo 13: a mitad de camino entre dos peticiones, sin ninguna lectura pendiente | Caída de proceso; Ray lo reinicia | Caída de proceso con recuperación | F2, crash y restart |
+| F2 | `kill -9` del almacén preferido de un segmento, 50 ms de audio antes de que se pida | Caída de proceso que la reproducción sí llega a ver | Caída de proceso con recuperación | F2, crash y restart (con una lectura en curso) |
+| F3 | Se quita para siempre el almacén que más segmentos sirve (`ray.kill(no_restart=True)`) | Caída sin vuelta | Almacén inaccesible durante toda la reproducción | F1, crash de un proceso |
+| F4 | Se congela el almacén que más segmentos sirve (`SIGSTOP`) durante 12 s y luego se reanuda (`SIGCONT`) | Almacén colgado o aislado por la red, y curación | Almacén inaccesible, y lentitud sin límite, que luego se cura | F3, nodo lento (variante: sin respuesta, no solo con retardo) |
+| F5 | Se quitan para siempre dos almacenes a la vez | El máximo que se promete tolerar (F = 2) | Dos almacenes inaccesibles a la vez | F1 aplicado a dos procesos a la vez |
+| F6 | Se quitan para siempre los tres almacenes que guardan un mismo segmento todavía no pedido | Más allá de lo prometido: el límite | Tres inaccesibles: fuera de lo prometido, para comprobar el límite | Sin equivalente: es el límite propio del sistema |
 
 Quitar un almacén para siempre (F3, F5, F6) es la forma de que no responda durante toda la reproducción. El modelo de fallos lo trata igual que uno inaccesible: «para el cliente, un almacén que no responde es indistinguible de uno caído». La diferencia es que aquí cada petición falla enseguida con un error, en vez de quedarse sin respuesta como en F4. Que el almacén no vuelva no es un fallo del modelo, porque los almacenes se reinician sin límite, y el experimento no depende de ello: termina antes de que nada pudiera volver.
 
@@ -137,8 +139,10 @@ La única diferencia es la ráfaga del arranque: en F0 no hubo ningún cambio de
 
 ## Incertidumbre restante
 
-- **Una sola máquina.** Todos los almacenes comparten CPU y disco, y las latencias son de memoria compartida (~2,5 ms). Con red real, el retraso de duplicación y el tiempo de cambio serían mayores. El margen frente a 16 s de búfer es tan amplio que no se espera que cambie el resultado, pero no se ha medido.
-- **`SIGSTOP` imita un cuelgue, no una partición de red completa.** El proceso congelado tampoco atiende a Ray, que aquí no lo detectó en 12 s. No se probó qué hace Ray con un proceso colgado durante mucho más tiempo, ni una partición real entre máquinas.
-- **Un solo cliente y una sola pista.** No se midió la carga de muchos clientes, en particular el efecto acumulado de las ráfagas del arranque (hallazgo 1). Como la pista es siempre la misma, la colocación también lo es: cada caso afecta siempre a los mismos segmentos y almacenes.
-- **Sin altavoces.** Se usó el reloj monótono (`HeadlessOutput`). El código que detecta cortes es el mismo con la tarjeta de sonido, pero el reloj de una tarjeta real no se probó.
-- **Sin reparación activa.** El agente de reparación no estaba en marcha durante las ejecuciones, así que F3 y F5 no muestran la reposición de réplicas. Eso queda para otro experimento.
+Para cada límite: qué no se hizo, por qué se aceptó y dónde se cubre o cuándo se resolverá.
+
+- **Una sola máquina.** Todos los almacenes comparten CPU y disco, y las latencias son de memoria compartida (~2,5 ms). Se hizo así porque el prototipo corre sobre un único nodo de Ray, y repartir los almacenes en varios nodos es una cuestión abierta del diseño. Con red real, el retraso de duplicación y el tiempo de cambio serían mayores. El margen frente a 16 s de búfer es de tres órdenes de magnitud, así que no se espera que cambie el resultado, pero no se ha medido. Las latencias de red reales entran en la campaña de la Fase 3.
+- **`SIGSTOP` imita un cuelgue, no una partición de red completa.** Es la forma de dejar vivo un almacén que no responde en una sola máquina, y para el cliente es indistinguible de uno aislado por la red (el modelo de fallos los trata igual). El proceso congelado tampoco atiende a Ray, que aquí no lo detectó en 12 s. No se probó qué hace Ray con un proceso colgado durante mucho más tiempo porque cada ejecución dura 60 s y el cuelgue dura 12, ni una partición real entre máquinas porque exige varios nodos. La partición con su reparación es un escenario de la campaña de la Fase 3.
+- **Un solo cliente y una sola pista.** E1 aísla el efecto de cada fallo en un cliente para poder atribuírselo sin ruido. Como la pista es siempre la misma, sus identificadores y su colocación también lo son: cada caso afecta siempre a los mismos segmentos y almacenes, y las repeticiones solo varían en los tiempos, que es lo que se quiere. El efecto acumulado de varios clientes, en particular de las ráfagas del arranque (hallazgo 1), se midió después en otro experimento con 1, 4 y 8 clientes a la vez, donde la ráfaga crece pero no afecta al audio.
+- **Sin altavoces.** Se usó el reloj monótono (`HeadlessOutput`) para que las ejecuciones se puedan repetir en cualquier máquina sin nadie escuchando. El código que detecta cortes es el mismo con la tarjeta de sonido; lo único distinto es el reloj, y el de una tarjeta real puede derivar respecto al monótono. No se probó automáticamente porque exige hardware de audio; el panel reproduce por la tarjeta y permite comprobarlo a mano.
+- **Sin reparación activa.** El agente de reparación espera 60 s antes de dar un almacén por perdido y cada ejecución dura 60 s, así que no habría repuesto nada durante la reproducción aunque estuviera en marcha; por eso F3 y F5 no muestran la reposición de réplicas. La reposición tiene pruebas de extremo a extremo con almacenes reales, y medir cuánto tarda en recuperarse la redundancia es un experimento distinto, de minutos, que corresponde a la campaña de la Fase 3.
