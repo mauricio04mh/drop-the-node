@@ -53,6 +53,8 @@ Cada uno se puede provocar a voluntad (principio P8), con una orden de `dtn.admi
 
 No se toleran comportamientos maliciosos (fallos bizantinos). Todos los almacenes corren en la misma máquina, así que un fallo de la máquina los afecta a todos a la vez (fallo correlacionado).
 
+Tampoco se tolera la caída de los procesos de Ray, que el prototipo supone que no fallan. `gcs_server` es uno solo y guarda en memoria el registro de los actores y la decisión de reiniciarlos. Se comprobó matándolo mientras sonaba una pista: los clientes ya conectados siguieron funcionando, porque hablan directamente con los almacenes, pero ningún cliente nuevo pudo conectarse, y a los 60 s se cerraron todos los procesos de Ray, almacenes y reproducción incluidos. Es un punto único de fallo del middleware, no del diseño: el diseño no tiene ningún componente central.
+
 ---
 
 ## Cuántas copias guardar de cada objeto y en cuántos almacenes
@@ -93,6 +95,7 @@ Es la combinación más pequeña que tolera dos caídas tanto al leer como al es
 | Corrección | Con como mucho 2 almacenes caídos, todo objeto confirmado sigue legible y toda escritura puede guardar sus 3 réplicas. |
 | Límite | Con 3 o más caídos, algunas pistas no se pueden reproducir. El sistema responde `Unavailable` y nunca entrega datos incorrectos. |
 | Supuesto | Todos los almacenes comparten máquina: se toleran caídas de proceso, no fallos correlacionados de la máquina. |
+| Supuesto | Los procesos de Ray (`gcs_server` y `raylet`) no fallan. Si cae `gcs_server`, a los 60 s se cierran todos los procesos del sistema. |
 
 ---
 
