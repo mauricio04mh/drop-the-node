@@ -298,6 +298,9 @@ def test_agent_repairs_on_its_own_once_a_silent_store_is_lost(setup):
     take_down(handles, order[0])
 
     wait_until(lambda: order[3] in holders({s: handles[s] for s in order[1:]}, seg[0]))
+    # The agent records its report when the round ends, a moment after its last
+    # write, so wait for the report of that round instead of reading the one before.
+    wait_until(lambda: getattr(ray.get(agent.last_report.remote()), "reason", None) == "store-lost")
     report = ray.get(agent.last_report.remote())
     assert (report.reason, report.lost) == ("store-lost", (order[0],))
 
