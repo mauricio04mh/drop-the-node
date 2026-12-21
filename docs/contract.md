@@ -6,6 +6,8 @@ Cada promesa sale de una decisión de [`decisions.md`](decisions.md), que explic
 
 Al cerrar la Fase 1 este contrato se congela, salvo la sección 7: solo se cambia con una justificación escrita.
 
+Cambios justificados desde entonces: se añaden los permisos y el error `Forbidden` (§ 2.1, § 2.7), y las promesas pasan a valer también ante caídas de nodos enteros y particiones de red (§ 4, § 5). Los dos amplían lo que el sistema promete sin cambiar ni retirar nada de lo prometido. Los permisos responden a que retirar es definitivo y a que los almacenes se piden copias entre sí: sin identidad, cualquiera que alcanzara la red podría retirar pistas o hacerse pasar por un almacén (ver «Quién puede hacer qué»). El prototipo no implementa ninguno de los dos cambios: no tiene autenticación y todos sus almacenes están en una sola máquina.
+
 Notación: **S** almacenes, **N** réplicas de cada objeto, **F** almacenes caídos a la vez. Valores actuales: S = 5, N = 3, F = 2 (ver «Cuántas copias guardar de cada objeto y en cuántos almacenes»).
 
 ---
@@ -61,6 +63,7 @@ Se usan las clases de error del principio P5 de [`principles.md`](principles.md)
 | `NotFound` | La pista no existe o está retirada, y el sistema puede afirmarlo con los almacenes que respondieron. | No reintentar: la respuesta es definitiva. |
 | `Unavailable` | No respondieron suficientes almacenes para completar la operación o para dar una respuesta segura. En las escrituras, el resultado es **incierto** (§ 2.2). | Reintentar más tarde. Reintentar es seguro en todas las operaciones (§ 2.4). |
 | `Conflict` | La petición contradice el estado actual. Solo lo usa `upload` (§ 3.1). | Revisar el estado: no tiene sentido reintentar igual. |
+| `Forbidden` | El papel de quien pide no permite la operación (§ 2.7). Ningún almacén aplicó nada. | No reintentar con la misma identidad. |
 
 `Corrupt` nunca llega a quien usa el sistema: cuando una réplica está dañada, el cliente la descarta y usa otra. Si no queda ninguna réplica válida, la operación termina con `Unavailable`.
 
@@ -88,7 +91,7 @@ En `upload` y `withdraw`, un `Unavailable` **no** significa «no ocurrió». Pue
 | `play` | Sí | Solo lee. |
 | `withdraw` | Sí | Si la pista ya está retirada, no escribe nada y responde éxito. |
 
-**Supuesto:** todos los clientes usan la misma implementación y la misma versión de `ffmpeg`, porque con ellas recodificar el mismo archivo y escribir el mismo manifiesto produce exactamente los mismos bytes. Dos implementaciones distintas pueden dar identificadores distintos para la misma subida (ver «Cómo se garantiza que repetir una subida produzca lo mismo»).
+**Supuesto:** todos los clientes usan la misma versión de `ffmpeg`, porque con ella recodificar el mismo archivo produce exactamente los mismos bytes. Las dos implementaciones escriben el mismo manifiesto con los mismos bytes, así que la misma subida da el mismo identificador en cualquiera de las dos (ver «Cómo se escriben los manifiestos y las lápidas» y «Cómo se garantiza que repetir una subida produzca lo mismo»).
 
 ### 2.5 Identificador de operación
 
@@ -101,6 +104,19 @@ Varios clientes pueden usar el sistema a la vez, y un mismo cliente puede lanzar
 - Una búsqueda que se ejecuta mientras otra persona sube una pista puede devolverla o no. Una búsqueda que **empieza** después de que `upload` confirmó la devuelve, siempre que se cumplan las condiciones de § 3.2.
 - Dos subidas simultáneas de lo mismo terminan en una sola pista, con el mismo identificador para ambas.
 - Una retirada simultánea con una reproducción no la interrumpe (§ 3.4).
+
+### 2.7 Permisos
+
+Cada cliente se identifica con un certificado que lleva su papel (ver «Quién puede hacer qué»):
+
+| Papel | Operaciones |
+|---|---|
+| `listener` | `search`, `list`, `play` |
+| `uploader` | Las de `listener` y `upload` |
+| `curator` | Las de `listener` y `withdraw` |
+| `admin` | Las de `listener` y las estadísticas de los almacenes |
+
+Una operación que el papel no permite termina con `Forbidden` sin ningún efecto. Una conexión sin certificado válido no llega a ningún almacén: la orden termina como un error de configuración (§ 6).
 
 ---
 
@@ -268,7 +284,7 @@ Retira una pista de forma definitiva, por ejemplo si se descubre que no tenía u
 | Objetivo | La reparación copia cada lápida a todos los almacenes. Desde entonces basta con que responda un almacén para que la retirada se vea en `search` y `play`, aunque haya más de 2 caídos. |
 | Límite | El archivo original se reconoce por su hash: quien lo recodifique o lo modifique puede volver a subir la misma grabación. |
 | Supuesto | Una retirada no se deshace. |
-| Límite | Cualquiera que use el sistema puede retirar cualquier pista: no hay autenticación en la Fase 1 (ver «Quién puede retirar una pista»). |
+| Corrección | Solo un cliente con el papel `curator` puede retirar una pista (§ 2.7; ver «Quién puede retirar una pista»). |
 
 ---
 
@@ -279,9 +295,11 @@ Retira una pista de forma definitiva, por ejemplo si se descubre que no tenía u
 | 0, 1 o 2 | Funciona. | Funciona, `complete = true`. | Funciona, sin cortes si se cumple la condición del búfer. | Funciona. |
 | 3 o más | `Unavailable`, resultado incierto. | Devuelve lo encontrado con `complete = false`. | Las pistas con alguna réplica viva del manifiesto y de cada segmento suenan, aunque no se pueda comprobar que no estén retiradas (`withdrawal_checked = false`). Las demás terminan en `Unavailable`. | `Unavailable`, resultado incierto. |
 
-Un almacén que no responde cuenta como caído, sea porque se detuvo, porque un fallo de red lo separa del cliente o porque se pierden sus mensajes. Las garantías de cada fila valen contando todos los almacenes que el cliente no alcanza. Dos clientes que alcanzan almacenes distintos nunca reciben datos contradictorios, porque los objetos no cambian: como mucho, uno ve algo que el otro todavía no ve.
+Un almacén que no responde cuenta como caído, sea porque se detuvo su proceso o su nodo entero, porque un fallo de red o una partición lo separa del cliente o porque se pierden sus mensajes. Las garantías de cada fila valen contando todos los almacenes que el cliente no alcanza. Dos clientes que alcanzan almacenes distintos nunca reciben datos contradictorios, porque los objetos no cambian: como mucho, uno ve algo que el otro todavía no ve.
 
 En ningún caso el sistema entrega audio distinto del subido ni muestra como completa una búsqueda que no lo es.
+
+**Particiones.** Durante una partición, cada cliente está en la fila que corresponde a los almacenes que alcanza. Como subir y retirar necesitan N = 3 de los 5, solo los clientes de un lado pueden hacerlo. Al sanar, la reparación lleva a todos los almacenes las lápidas y las réplicas que falten (ver «Qué pasa durante una partición»).
 
 ---
 
@@ -290,8 +308,8 @@ En ningún caso el sistema entrega audio distinto del subido ni muestra como com
 - **Editar** una pista: se sube de nuevo.
 - **Varias calidades** ni adaptación al ancho de banda.
 - Tolerancia a **almacenes maliciosos** o con fallos arbitrarios. Los hashes detectan datos incorrectos, pero no que un almacén oculte datos.
-- Tolerancia al **fallo de la máquina** donde corren todos los almacenes.
-- **Autenticación y permisos.**
+- Tolerancia al **fallo de la máquina física** que aloja todos los nodos.
+- **Revocar** un certificado antes de volver a crear todos, ni **cuotas** de espacio por cliente.
 
 ---
 
@@ -314,7 +332,8 @@ dtn withdraw TRACK_ID --reason MOTIVO
 | 3 | `NotFound` |
 | 4 | `Unavailable` (en `upload` y `withdraw`, resultado incierto). También cuando no hay almacenes en marcha a los que conectarse: entonces no se intentó nada. |
 | 5 | `Conflict` |
-| 1 | Cualquier otro final: un error de configuración (por ejemplo, un S o un N distintos de los de los almacenes), una operación que todavía no existe o un error del propio programa. |
+| 6 | `Forbidden` |
+| 1 | Cualquier otro final: un error de configuración (por ejemplo, un S o un N distintos de los de los almacenes, o un certificado que falta o no es válido), una operación que todavía no existe o un error del propio programa. |
 
 En `play`, el código dice cómo terminó la sesión: 0 si terminó con `finished`, el código de su error si terminó con `failed` (3 si se perdió un segmento, 4 si no hubo réplicas durante `DTN_GIVE_UP_SECONDS`) y 130 si se detuvo con Ctrl-C.
 
