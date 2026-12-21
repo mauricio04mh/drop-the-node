@@ -1,0 +1,1007 @@
+{
+ "manifests": [
+  {
+   "title": "Mar de Ana",
+   "artist": "Artista 0 ñ",
+   "license": "CC0-1.0",
+   "init": "56e260b9b3509cb23a9f1fd700681aea2d096b10fd35f4ada420b3368226bb80",
+   "original": "b5369b32b8b183e3aae23190b38805a0f7e7604bf3bc4d75bde77717f13e4653",
+   "segments": [
+    {
+     "id": "30b9459b1530bc913339cd02d47392836b49f70a26625fdabd5ad2dfa803d46f",
+     "duration_ms": 2000
+    },
+    {
+     "id": "1559bcd3f238766bca8c82b71ad5aff9d5c0d7907ce8cc775e360064d9a0a5b2",
+     "duration_ms": 2001
+    },
+    {
+     "id": "47da9f0cf5f0d27f03e02792407ca06705d70b301335b3a50ada6be88b749e0c",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjU2ZTI2MGI5YjM1MDljYjIzYTlmMWZkNzAwNjgxYWVhMmQwOTZiMTBmZDM1ZjRhZGE0MjBiMzM2ODIyNmJiODAiLCJsaWNlbnNlIjoiQ0MwLTEuMCIsIm9yaWdpbmFsIjoiYjUzNjliMzJiOGIxODNlM2FhZTIzMTkwYjM4ODA1YTBmN2U3NjA0YmYzYmM0ZDc1YmRlNzc3MTdmMTNlNDY1MyIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiIzMGI5NDU5YjE1MzBiYzkxMzMzOWNkMDJkNDczOTI4MzZiNDlmNzBhMjY2MjVmZGFiZDVhZDJkZmE4MDNkNDZmIn0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiIxNTU5YmNkM2YyMzg3NjZiY2E4YzgyYjcxYWQ1YWZmOWQ1YzBkNzkwN2NlOGNjNzc1ZTM2MDA2NGQ5YTBhNWIyIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiI0N2RhOWYwY2Y1ZjBkMjdmMDNlMDI3OTI0MDdjYTA2NzA1ZDcwYjMwMTMzNWIzYTUwYWRhNmJlODhiNzQ5ZTBjIn1dLCJ0aXRsZSI6Ik1hciBkZSBBbmEiLCJ0eXBlIjoibWFuaWZlc3QiLCJ2ZXJzaW9uIjoxfQ==",
+   "id": "a3cc49ee3e8f3fa6cce86cc8bba101dfac9031daf211b63779bef7271b083203",
+   "decodes": true
+  },
+  {
+   "title": "Canción de cuna",
+   "artist": "Artista 1 ñ",
+   "license": "CC-BY-4.0",
+   "init": "c8aa414b2da301fa730236c57efcc25ad730ad1382e70f7715d4e435e1a0c1c1",
+   "original": "3db26144ee23cc2fedd39fc48a91e8c58d6e2f35ad1177f66d0348f26ecbf771",
+   "segments": [
+    {
+     "id": "c363f3205bd5d65f5d8b23b0c73f0807c942acb5427ac54300e996f1615abae1",
+     "duration_ms": 2000
+    },
+    {
+     "id": "0a4662fce2d4b6d1a055a4aa2d9906b337d947ca25f224708920cb021dd85a0f",
+     "duration_ms": 2001
+    },
+    {
+     "id": "3c1e7975a7e8c672d6f2f7c4f4ecdf5f91f78769a2967a2a855068adb5c3cfe6",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDEgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6ImM4YWE0MTRiMmRhMzAxZmE3MzAyMzZjNTdlZmNjMjVhZDczMGFkMTM4MmU3MGY3NzE1ZDRlNDM1ZTFhMGMxYzEiLCJsaWNlbnNlIjoiQ0MtQlktNC4wIiwib3JpZ2luYWwiOiIzZGIyNjE0NGVlMjNjYzJmZWRkMzlmYzQ4YTkxZThjNThkNmUyZjM1YWQxMTc3ZjY2ZDAzNDhmMjZlY2JmNzcxIiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6ImMzNjNmMzIwNWJkNWQ2NWY1ZDhiMjNiMGM3M2YwODA3Yzk0MmFjYjU0MjdhYzU0MzAwZTk5NmYxNjE1YWJhZTEifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6IjBhNDY2MmZjZTJkNGI2ZDFhMDU1YTRhYTJkOTkwNmIzMzdkOTQ3Y2EyNWYyMjQ3MDg5MjBjYjAyMWRkODVhMGYifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjNjMWU3OTc1YTdlOGM2NzJkNmYyZjdjNGY0ZWNkZjVmOTFmNzg3NjlhMjk2N2EyYTg1NTA2OGFkYjVjM2NmZTYifV0sInRpdGxlIjoiQ2FuY2nDs24gZGUgY3VuYSIsInR5cGUiOiJtYW5pZmVzdCIsInZlcnNpb24iOjF9",
+   "id": "8327d6fd075907e7f51b5af2c621a688be2ce8a2a5ea707608e503634795aff2",
+   "decodes": true
+  },
+  {
+   "title": "Quote \" and backslash \\",
+   "artist": "Artista 2 ñ",
+   "license": "CC-BY-SA-4.0",
+   "init": "146a188d6cefd14532294a94e140b1cdfc7d0b0725c70f8e6c64fa08f897def4",
+   "original": "658e41b38dd4398e2ad9b09b921fa9abf3c48dc860e1e8b1ae0c4d88aca30403",
+   "segments": [
+    {
+     "id": "12d435f4f677fb2d9311db27140fb3c9dd2d3fd4dc25b8218775f249b76005b9",
+     "duration_ms": 2000
+    },
+    {
+     "id": "e759fe91973655a3d4210f3b73865d993584f0b4ffde6c3ce8570bb3f9874ded",
+     "duration_ms": 2001
+    },
+    {
+     "id": "4b25f134d8276ea1499a71b3e999dede7a74e0b98228c8826000d634cbeacf05",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDIgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjE0NmExODhkNmNlZmQxNDUzMjI5NGE5NGUxNDBiMWNkZmM3ZDBiMDcyNWM3MGY4ZTZjNjRmYTA4Zjg5N2RlZjQiLCJsaWNlbnNlIjoiQ0MtQlktU0EtNC4wIiwib3JpZ2luYWwiOiI2NThlNDFiMzhkZDQzOThlMmFkOWIwOWI5MjFmYTlhYmYzYzQ4ZGM4NjBlMWU4YjFhZTBjNGQ4OGFjYTMwNDAzIiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6IjEyZDQzNWY0ZjY3N2ZiMmQ5MzExZGIyNzE0MGZiM2M5ZGQyZDNmZDRkYzI1YjgyMTg3NzVmMjQ5Yjc2MDA1YjkifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6ImU3NTlmZTkxOTczNjU1YTNkNDIxMGYzYjczODY1ZDk5MzU4NGYwYjRmZmRlNmMzY2U4NTcwYmIzZjk4NzRkZWQifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjRiMjVmMTM0ZDgyNzZlYTE0OTlhNzFiM2U5OTlkZWRlN2E3NGUwYjk4MjI4Yzg4MjYwMDBkNjM0Y2JlYWNmMDUifV0sInRpdGxlIjoiUXVvdGUgXCIgYW5kIGJhY2tzbGFzaCBcXCIsInR5cGUiOiJtYW5pZmVzdCIsInZlcnNpb24iOjF9",
+   "id": "4cfa879987e15bc8ab4327ceb68b7ada6d092b8a7288c96e961387ce003fbebf",
+   "decodes": true
+  },
+  {
+   "title": "Tabs\tnew\nlines\r and \b\f",
+   "artist": "Artista 3 ñ",
+   "license": "CC-BY-NC-4.0",
+   "init": "9fe900773c71691017690ad5615c2dde436618f4f94db73514b52a7c208df23c",
+   "original": "db36597b90bd111869e7bfa444fa4fc6a0dee9e877f286c96ea6265bb2f439f2",
+   "segments": [
+    {
+     "id": "1666dfea16ce5ea5e3165d24c48c9389151eb33e155ae6b7c804dd373adbefcb",
+     "duration_ms": 2000
+    },
+    {
+     "id": "15326f766467ccd530bee9caf414c87abd076a6fa19844371d91872f37f3ce78",
+     "duration_ms": 2001
+    },
+    {
+     "id": "3fef643a2a71f0563d58d95f91f6b4ef2c51dd02628a93193b43ea6cc42f3e57",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDMgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjlmZTkwMDc3M2M3MTY5MTAxNzY5MGFkNTYxNWMyZGRlNDM2NjE4ZjRmOTRkYjczNTE0YjUyYTdjMjA4ZGYyM2MiLCJsaWNlbnNlIjoiQ0MtQlktTkMtNC4wIiwib3JpZ2luYWwiOiJkYjM2NTk3YjkwYmQxMTE4NjllN2JmYTQ0NGZhNGZjNmEwZGVlOWU4NzdmMjg2Yzk2ZWE2MjY1YmIyZjQzOWYyIiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6IjE2NjZkZmVhMTZjZTVlYTVlMzE2NWQyNGM0OGM5Mzg5MTUxZWIzM2UxNTVhZTZiN2M4MDRkZDM3M2FkYmVmY2IifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6IjE1MzI2Zjc2NjQ2N2NjZDUzMGJlZTljYWY0MTRjODdhYmQwNzZhNmZhMTk4NDQzNzFkOTE4NzJmMzdmM2NlNzgifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjNmZWY2NDNhMmE3MWYwNTYzZDU4ZDk1ZjkxZjZiNGVmMmM1MWRkMDI2MjhhOTMxOTNiNDNlYTZjYzQyZjNlNTcifV0sInRpdGxlIjoiVGFic1x0bmV3XG5saW5lc1xyIGFuZCBcYlxmIiwidHlwZSI6Im1hbmlmZXN0IiwidmVyc2lvbiI6MX0=",
+   "id": "820220e6b943aab5c9222eedfc262297593d5965c2d101787316b0b94c4ecca3",
+   "decodes": false
+  },
+  {
+   "title": "Control \u0001\u001f and DEL ",
+   "artist": "Artista 4 ñ",
+   "license": "public-domain",
+   "init": "4d5869997d57a46b1e3caa1b32dbde13d319d2cb515fa87443453f9edf918a33",
+   "original": "0874271fefde8b6090fb502ea01867b3e8976d685b7c3bff96abcd1ad824b281",
+   "segments": [
+    {
+     "id": "d80e17f0ac6ad4b28c5d6fb1582a554fd6342f03c29b5c95d569dec43c31f167",
+     "duration_ms": 2000
+    },
+    {
+     "id": "6f62cc5f3ea2db3cffbfafa4e362540e28bed7328e23ffbc8a2dcd51bcb05d00",
+     "duration_ms": 2001
+    },
+    {
+     "id": "0686facac1d76dbd94defcfbf6a41aab9cc7eba51770269514219a2cd166f777",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDQgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjRkNTg2OTk5N2Q1N2E0NmIxZTNjYWExYjMyZGJkZTEzZDMxOWQyY2I1MTVmYTg3NDQzNDUzZjllZGY5MThhMzMiLCJsaWNlbnNlIjoicHVibGljLWRvbWFpbiIsIm9yaWdpbmFsIjoiMDg3NDI3MWZlZmRlOGI2MDkwZmI1MDJlYTAxODY3YjNlODk3NmQ2ODViN2MzYmZmOTZhYmNkMWFkODI0YjI4MSIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiJkODBlMTdmMGFjNmFkNGIyOGM1ZDZmYjE1ODJhNTU0ZmQ2MzQyZjAzYzI5YjVjOTVkNTY5ZGVjNDNjMzFmMTY3In0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiI2ZjYyY2M1ZjNlYTJkYjNjZmZiZmFmYTRlMzYyNTQwZTI4YmVkNzMyOGUyM2ZmYmM4YTJkY2Q1MWJjYjA1ZDAwIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiIwNjg2ZmFjYWMxZDc2ZGJkOTRkZWZjZmJmNmE0MWFhYjljYzdlYmE1MTc3MDI2OTUxNDIxOWEyY2QxNjZmNzc3In1dLCJ0aXRsZSI6IkNvbnRyb2wgXHUwMDAxXHUwMDFmIGFuZCBERUwgfyIsInR5cGUiOiJtYW5pZmVzdCIsInZlcnNpb24iOjF9",
+   "id": "f7e128a2f9bba5c2ebda8eed1a166163f2a14253a7e6418232e7ea943588e002",
+   "decodes": true
+  },
+  {
+   "title": "<script>&amp;</script>",
+   "artist": "Artista 5 ñ",
+   "license": "CC0-1.0",
+   "init": "d4419dc712eaa045892c60e2b7ff73db8debe6aaaedda1b2e57f3ffad4c9e639",
+   "original": "b695c35457fb9be20c1a3c99e4b470763ed42a555bcea81191ac894bdf5a8ea7",
+   "segments": [
+    {
+     "id": "6f764ad6e78c63d3f38aaa5ea7b0e3c17ec6446d87684025b9586f2ec7a22289",
+     "duration_ms": 2000
+    },
+    {
+     "id": "24579c6ba82c2682eb6501028a82357164c3ddc450033f490b0c2c3544e5cd6a",
+     "duration_ms": 2001
+    },
+    {
+     "id": "78757182181e5c251b36c2ac6c197f8c2ba171e8cd1775d7698eddbaed44d76d",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDUgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6ImQ0NDE5ZGM3MTJlYWEwNDU4OTJjNjBlMmI3ZmY3M2RiOGRlYmU2YWFhZWRkYTFiMmU1N2YzZmZhZDRjOWU2MzkiLCJsaWNlbnNlIjoiQ0MwLTEuMCIsIm9yaWdpbmFsIjoiYjY5NWMzNTQ1N2ZiOWJlMjBjMWEzYzk5ZTRiNDcwNzYzZWQ0MmE1NTViY2VhODExOTFhYzg5NGJkZjVhOGVhNyIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiI2Zjc2NGFkNmU3OGM2M2QzZjM4YWFhNWVhN2IwZTNjMTdlYzY0NDZkODc2ODQwMjViOTU4NmYyZWM3YTIyMjg5In0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiIyNDU3OWM2YmE4MmMyNjgyZWI2NTAxMDI4YTgyMzU3MTY0YzNkZGM0NTAwMzNmNDkwYjBjMmMzNTQ0ZTVjZDZhIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiI3ODc1NzE4MjE4MWU1YzI1MWIzNmMyYWM2YzE5N2Y4YzJiYTE3MWU4Y2QxNzc1ZDc2OThlZGRiYWVkNDRkNzZkIn1dLCJ0aXRsZSI6IjxzY3JpcHQ+JmFtcDs8L3NjcmlwdD4iLCJ0eXBlIjoibWFuaWZlc3QiLCJ2ZXJzaW9uIjoxfQ==",
+   "id": "f0ac108b3dd1171925e54cce31063bb30c3fa506e759bd89d4f2561aed759ef5",
+   "decodes": true
+  },
+  {
+   "title": "Line sep   para sep  ",
+   "artist": "Artista 6 ñ",
+   "license": "CC-BY-4.0",
+   "init": "09272a6d2d2709e91072675939384f9e9d1853f23341f113ee0269ceb9f19777",
+   "original": "b6dc37756fe612f1228f8b58c57a38989fd9aac72a043943e3fd40bd799c8a7e",
+   "segments": [
+    {
+     "id": "5cc770c11f30bf9ce0463738e681ebf83d33431d50668df5fc04d913aec18af7",
+     "duration_ms": 2000
+    },
+    {
+     "id": "a619a8c5c9a83ebf07ac5398ff50b46586d9f5ee154caf8e8560c02873ed5069",
+     "duration_ms": 2001
+    },
+    {
+     "id": "399290fa87dcda4742826060f7730052fb6d0f11e84724bdf7e34d4a0adae8e4",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDYgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjA5MjcyYTZkMmQyNzA5ZTkxMDcyNjc1OTM5Mzg0ZjllOWQxODUzZjIzMzQxZjExM2VlMDI2OWNlYjlmMTk3NzciLCJsaWNlbnNlIjoiQ0MtQlktNC4wIiwib3JpZ2luYWwiOiJiNmRjMzc3NTZmZTYxMmYxMjI4ZjhiNThjNTdhMzg5ODlmZDlhYWM3MmEwNDM5NDNlM2ZkNDBiZDc5OWM4YTdlIiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6IjVjYzc3MGMxMWYzMGJmOWNlMDQ2MzczOGU2ODFlYmY4M2QzMzQzMWQ1MDY2OGRmNWZjMDRkOTEzYWVjMThhZjcifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6ImE2MTlhOGM1YzlhODNlYmYwN2FjNTM5OGZmNTBiNDY1ODZkOWY1ZWUxNTRjYWY4ZTg1NjBjMDI4NzNlZDUwNjkifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjM5OTI5MGZhODdkY2RhNDc0MjgyNjA2MGY3NzMwMDUyZmI2ZDBmMTFlODQ3MjRiZGY3ZTM0ZDRhMGFkYWU4ZTQifV0sInRpdGxlIjoiTGluZSBzZXAg4oCoIHBhcmEgc2VwIOKAqSIsInR5cGUiOiJtYW5pZmVzdCIsInZlcnNpb24iOjF9",
+   "id": "69d3328110e7dd7df158bb4712d63acff722c61ab79ab5260031a9648fc7e551",
+   "decodes": false
+  },
+  {
+   "title": "Emoji 🎵 and CJK 音楽",
+   "artist": "Artista 7 ñ",
+   "license": "CC-BY-SA-4.0",
+   "init": "3c17686736e6d56f386c02480bb5f29db57389c0506591276511fd3180067f04",
+   "original": "007113d2ea59dbcccf9d66866ba1f546fe054a1151e421bbeff69c830dd45e65",
+   "segments": [
+    {
+     "id": "dce83908b5a7cfa0b867c384bfec17b4bd63e04ce8db319ebcc0c09b93da2dc4",
+     "duration_ms": 2000
+    },
+    {
+     "id": "060b9e12cfc479edc4e6c4fbc3c824f7cfaa8679a1b9bc59a09a36bdf73bd67c",
+     "duration_ms": 2001
+    },
+    {
+     "id": "092861613c99c719af2abfbb3056df45c45793aead74e8a9b08b36cc99cf866e",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDcgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjNjMTc2ODY3MzZlNmQ1NmYzODZjMDI0ODBiYjVmMjlkYjU3Mzg5YzA1MDY1OTEyNzY1MTFmZDMxODAwNjdmMDQiLCJsaWNlbnNlIjoiQ0MtQlktU0EtNC4wIiwib3JpZ2luYWwiOiIwMDcxMTNkMmVhNTlkYmNjY2Y5ZDY2ODY2YmExZjU0NmZlMDU0YTExNTFlNDIxYmJlZmY2OWM4MzBkZDQ1ZTY1Iiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6ImRjZTgzOTA4YjVhN2NmYTBiODY3YzM4NGJmZWMxN2I0YmQ2M2UwNGNlOGRiMzE5ZWJjYzBjMDliOTNkYTJkYzQifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6IjA2MGI5ZTEyY2ZjNDc5ZWRjNGU2YzRmYmMzYzgyNGY3Y2ZhYTg2NzlhMWI5YmM1OWEwOWEzNmJkZjczYmQ2N2MifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjA5Mjg2MTYxM2M5OWM3MTlhZjJhYmZiYjMwNTZkZjQ1YzQ1NzkzYWVhZDc0ZThhOWIwOGIzNmNjOTljZjg2NmUifV0sInRpdGxlIjoiRW1vamkg8J+OtSBhbmQgQ0pLIOmfs+alvSIsInR5cGUiOiJtYW5pZmVzdCIsInZlcnNpb24iOjF9",
+   "id": "38a1a09240c1709b35fcfec7b844e642ffa35a39d3ccdc4cef5820c7d167ad83",
+   "decodes": true
+  },
+  {
+   "title": "Ñandú – “comillas” ½",
+   "artist": "Artista 8 ñ",
+   "license": "CC-BY-NC-4.0",
+   "init": "6af9f76e5c3841495c3cd9aa523c069252f1431c99c9ceacd4b65298eb6d2598",
+   "original": "81002ca48d821e7d971dcc4eb1f4f78dbb89fa34ba460e06effbfa5564f564b3",
+   "segments": [
+    {
+     "id": "89ed22c3c31800f2650f2e4ecdef4b682029a62dda8708dc4717e355be8ac491",
+     "duration_ms": 2000
+    },
+    {
+     "id": "2f04521bd11f87c2e1bc82ed712fc34c4355c5914f5839a7d8f55eadf906fae8",
+     "duration_ms": 2001
+    },
+    {
+     "id": "7b5c873ac6f961f8a761966936f16a92a6d81653b5fc805eb7879e25fc5efdca",
+     "duration_ms": 2002
+    }
+   ],
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDggw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjZhZjlmNzZlNWMzODQxNDk1YzNjZDlhYTUyM2MwNjkyNTJmMTQzMWM5OWM5Y2VhY2Q0YjY1Mjk4ZWI2ZDI1OTgiLCJsaWNlbnNlIjoiQ0MtQlktTkMtNC4wIiwib3JpZ2luYWwiOiI4MTAwMmNhNDhkODIxZTdkOTcxZGNjNGViMWY0Zjc4ZGJiODlmYTM0YmE0NjBlMDZlZmZiZmE1NTY0ZjU2NGIzIiwic2VnbWVudHMiOlt7ImR1cmF0aW9uX21zIjoyMDAwLCJpZCI6Ijg5ZWQyMmMzYzMxODAwZjI2NTBmMmU0ZWNkZWY0YjY4MjAyOWE2MmRkYTg3MDhkYzQ3MTdlMzU1YmU4YWM0OTEifSx7ImR1cmF0aW9uX21zIjoyMDAxLCJpZCI6IjJmMDQ1MjFiZDExZjg3YzJlMWJjODJlZDcxMmZjMzRjNDM1NWM1OTE0ZjU4MzlhN2Q4ZjU1ZWFkZjkwNmZhZTgifSx7ImR1cmF0aW9uX21zIjoyMDAyLCJpZCI6IjdiNWM4NzNhYzZmOTYxZjhhNzYxOTY2OTM2ZjE2YTkyYTZkODE2NTNiNWZjODA1ZWI3ODc5ZTI1ZmM1ZWZkY2EifV0sInRpdGxlIjoiw5FhbmTDuiDigJMg4oCcY29taWxsYXPigJ0gwr0iLCJ0eXBlIjoibWFuaWZlc3QiLCJ2ZXJzaW9uIjoxfQ==",
+   "id": "3e50acc7614ce1ee115eab5020b1d2bfe87b6555aaad1a3a711541bdabb09622",
+   "decodes": true
+  }
+ ],
+ "tombstones": [
+  {
+   "track_id": "509cf1def9fa9d24d71090e0dadf5c6863bce103419bbaceca35bf0b18823f8e",
+   "original": "b5369b32b8b183e3aae23190b38805a0f7e7604bf3bc4d75bde77717f13e4653",
+   "reason": "Mar de Ana",
+   "bytes": "eyJvcmlnaW5hbCI6ImI1MzY5YjMyYjhiMTgzZTNhYWUyMzE5MGIzODgwNWEwZjdlNzYwNGJmM2JjNGQ3NWJkZTc3NzE3ZjEzZTQ2NTMiLCJyZWFzb24iOiJNYXIgZGUgQW5hIiwidHJhY2tfaWQiOiI1MDljZjFkZWY5ZmE5ZDI0ZDcxMDkwZTBkYWRmNWM2ODYzYmNlMTAzNDE5YmJhY2VjYTM1YmYwYjE4ODIzZjhlIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "0445bbaa0824a697bbf4593738a3d23852ec1893244bcdbc467d9e4e8d733ccf",
+   "decodes": true
+  },
+  {
+   "track_id": "90953515094fab847573782b7d46a84c265ba9b723076d0c63be00936165ccbe",
+   "original": "3db26144ee23cc2fedd39fc48a91e8c58d6e2f35ad1177f66d0348f26ecbf771",
+   "reason": "Canción de cuna",
+   "bytes": "eyJvcmlnaW5hbCI6IjNkYjI2MTQ0ZWUyM2NjMmZlZGQzOWZjNDhhOTFlOGM1OGQ2ZTJmMzVhZDExNzdmNjZkMDM0OGYyNmVjYmY3NzEiLCJyZWFzb24iOiJDYW5jacOzbiBkZSBjdW5hIiwidHJhY2tfaWQiOiI5MDk1MzUxNTA5NGZhYjg0NzU3Mzc4MmI3ZDQ2YTg0YzI2NWJhOWI3MjMwNzZkMGM2M2JlMDA5MzYxNjVjY2JlIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "2cf78edcd00d35cbf016ba25fb1fb2849aa66af1b4dbf40b332b4798228a05b8",
+   "decodes": true
+  },
+  {
+   "track_id": "ee709dea523cc99d8c7dbbb3bbb7c80de3b8ff9efc9f6bfa31bd5f95b5914242",
+   "original": "658e41b38dd4398e2ad9b09b921fa9abf3c48dc860e1e8b1ae0c4d88aca30403",
+   "reason": "Quote \" and backslash \\",
+   "bytes": "eyJvcmlnaW5hbCI6IjY1OGU0MWIzOGRkNDM5OGUyYWQ5YjA5YjkyMWZhOWFiZjNjNDhkYzg2MGUxZThiMWFlMGM0ZDg4YWNhMzA0MDMiLCJyZWFzb24iOiJRdW90ZSBcIiBhbmQgYmFja3NsYXNoIFxcIiwidHJhY2tfaWQiOiJlZTcwOWRlYTUyM2NjOTlkOGM3ZGJiYjNiYmI3YzgwZGUzYjhmZjllZmM5ZjZiZmEzMWJkNWY5NWI1OTE0MjQyIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "6047c0228cfa8f4b4e65863a2e35061343aaa01204c16fbe86fbe66204513fb9",
+   "decodes": true
+  },
+  {
+   "track_id": "81dde69aed8814e7f4a8d377c5a9ae28412b38e827a5d538a2214a8ddd9b832f",
+   "original": "db36597b90bd111869e7bfa444fa4fc6a0dee9e877f286c96ea6265bb2f439f2",
+   "reason": "Tabs\tnew\nlines\r and \b\f",
+   "bytes": "eyJvcmlnaW5hbCI6ImRiMzY1OTdiOTBiZDExMTg2OWU3YmZhNDQ0ZmE0ZmM2YTBkZWU5ZTg3N2YyODZjOTZlYTYyNjViYjJmNDM5ZjIiLCJyZWFzb24iOiJUYWJzXHRuZXdcbmxpbmVzXHIgYW5kIFxiXGYiLCJ0cmFja19pZCI6IjgxZGRlNjlhZWQ4ODE0ZTdmNGE4ZDM3N2M1YTlhZTI4NDEyYjM4ZTgyN2E1ZDUzOGEyMjE0YThkZGQ5YjgzMmYiLCJ0eXBlIjoidG9tYnN0b25lIiwidmVyc2lvbiI6MX0=",
+   "id": "e837041b7aeec7ac0e43f8e2fd55704a89c98223a9e3cb93e980305a093636dc",
+   "decodes": false
+  },
+  {
+   "track_id": "90e6e34e2e3239ade7fb8324b5e5b066062683d1a14d05f43a46abe620ed2819",
+   "original": "0874271fefde8b6090fb502ea01867b3e8976d685b7c3bff96abcd1ad824b281",
+   "reason": "Control \u0001\u001f and DEL ",
+   "bytes": "eyJvcmlnaW5hbCI6IjA4NzQyNzFmZWZkZThiNjA5MGZiNTAyZWEwMTg2N2IzZTg5NzZkNjg1YjdjM2JmZjk2YWJjZDFhZDgyNGIyODEiLCJyZWFzb24iOiJDb250cm9sIFx1MDAwMVx1MDAxZiBhbmQgREVMIH8iLCJ0cmFja19pZCI6IjkwZTZlMzRlMmUzMjM5YWRlN2ZiODMyNGI1ZTViMDY2MDYyNjgzZDFhMTRkMDVmNDNhNDZhYmU2MjBlZDI4MTkiLCJ0eXBlIjoidG9tYnN0b25lIiwidmVyc2lvbiI6MX0=",
+   "id": "1b3bc2faa328b9295523dba74560cdedb93a5f4cad4749d9b638bfd03b3243cf",
+   "decodes": true
+  },
+  {
+   "track_id": "17bbac073cda58fcff4a6689ddcdef56e42ee69bdd3ca265131a4dc28207981c",
+   "original": "b695c35457fb9be20c1a3c99e4b470763ed42a555bcea81191ac894bdf5a8ea7",
+   "reason": "<script>&amp;</script>",
+   "bytes": "eyJvcmlnaW5hbCI6ImI2OTVjMzU0NTdmYjliZTIwYzFhM2M5OWU0YjQ3MDc2M2VkNDJhNTU1YmNlYTgxMTkxYWM4OTRiZGY1YThlYTciLCJyZWFzb24iOiI8c2NyaXB0PiZhbXA7PC9zY3JpcHQ+IiwidHJhY2tfaWQiOiIxN2JiYWMwNzNjZGE1OGZjZmY0YTY2ODlkZGNkZWY1NmU0MmVlNjliZGQzY2EyNjUxMzFhNGRjMjgyMDc5ODFjIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "0fb14427e582184cb28cb130fb27418bbf70d2e964b58227894418cc2e512738",
+   "decodes": true
+  },
+  {
+   "track_id": "9bf128e2ff57d50614865b1229eb0dd73f8fa8cf71dd17e6e28f8d4c2dc7f61a",
+   "original": "b6dc37756fe612f1228f8b58c57a38989fd9aac72a043943e3fd40bd799c8a7e",
+   "reason": "Line sep   para sep  ",
+   "bytes": "eyJvcmlnaW5hbCI6ImI2ZGMzNzc1NmZlNjEyZjEyMjhmOGI1OGM1N2EzODk4OWZkOWFhYzcyYTA0Mzk0M2UzZmQ0MGJkNzk5YzhhN2UiLCJyZWFzb24iOiJMaW5lIHNlcCDigKggcGFyYSBzZXAg4oCpIiwidHJhY2tfaWQiOiI5YmYxMjhlMmZmNTdkNTA2MTQ4NjViMTIyOWViMGRkNzNmOGZhOGNmNzFkZDE3ZTZlMjhmOGQ0YzJkYzdmNjFhIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "caccad67b439e624a8940c40fdfcee262879eb28529b6bcca261558feb901a3b",
+   "decodes": false
+  },
+  {
+   "track_id": "fe550b6a6d4fcb18acaa3a9cf544d0e82239528ea1daa9bf2f62a9c6b302d969",
+   "original": "007113d2ea59dbcccf9d66866ba1f546fe054a1151e421bbeff69c830dd45e65",
+   "reason": "Emoji 🎵 and CJK 音楽",
+   "bytes": "eyJvcmlnaW5hbCI6IjAwNzExM2QyZWE1OWRiY2NjZjlkNjY4NjZiYTFmNTQ2ZmUwNTRhMTE1MWU0MjFiYmVmZjY5YzgzMGRkNDVlNjUiLCJyZWFzb24iOiJFbW9qaSDwn461IGFuZCBDSksg6Z+z5qW9IiwidHJhY2tfaWQiOiJmZTU1MGI2YTZkNGZjYjE4YWNhYTNhOWNmNTQ0ZDBlODIyMzk1MjhlYTFkYWE5YmYyZjYyYTljNmIzMDJkOTY5IiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "id": "fc8634c8d5bd6934c832d8d93bf1046e14aaf4550292317f06a33eb27e0ccd0b",
+   "decodes": true
+  },
+  {
+   "track_id": "392ff225b2a5fc40fedadd5d214f800b30bd2e6d658e2bba8d64e049fcc1ed2f",
+   "original": "81002ca48d821e7d971dcc4eb1f4f78dbb89fa34ba460e06effbfa5564f564b3",
+   "reason": "Ñandú – “comillas” ½",
+   "bytes": "eyJvcmlnaW5hbCI6IjgxMDAyY2E0OGQ4MjFlN2Q5NzFkY2M0ZWIxZjRmNzhkYmI4OWZhMzRiYTQ2MGUwNmVmZmJmYTU1NjRmNTY0YjMiLCJyZWFzb24iOiLDkWFuZMO6IOKAkyDigJxjb21pbGxhc+KAnSDCvSIsInRyYWNrX2lkIjoiMzkyZmYyMjViMmE1ZmM0MGZlZGFkZDVkMjE0ZjgwMGIzMGJkMmU2ZDY1OGUyYmJhOGQ2NGUwNDlmY2MxZWQyZiIsInR5cGUiOiJ0b21ic3RvbmUiLCJ2ZXJzaW9uIjoxfQ==",
+   "id": "dabb08d2b3bcf0cbe6860c93780bb9b56e3fb7ebcc28b63485e8f4ba78df5483",
+   "decodes": true
+  }
+ ],
+ "decode": [
+  {
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjU2ZTI2MGI5YjM1MDljYjIzYTlmMWZkNzAwNjgxYWVhMmQwOTZiMTBmZDM1ZjRhZGE0MjBiMzM2ODIyNmJiODAiLCJsaWNlbnNlIjoiQ0MwLTEuMCIsIm9yaWdpbmFsIjoiYjUzNjliMzJiOGIxODNlM2FhZTIzMTkwYjM4ODA1YTBmN2U3NjA0YmYzYmM0ZDc1YmRlNzc3MTdmMTNlNDY1MyIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiIzMGI5NDU5YjE1MzBiYzkxMzMzOWNkMDJkNDczOTI4MzZiNDlmNzBhMjY2MjVmZGFiZDVhZDJkZmE4MDNkNDZmIn0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiIxNTU5YmNkM2YyMzg3NjZiY2E4YzgyYjcxYWQ1YWZmOWQ1YzBkNzkwN2NlOGNjNzc1ZTM2MDA2NGQ5YTBhNWIyIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiI0N2RhOWYwY2Y1ZjBkMjdmMDNlMDI3OTI0MDdjYTA2NzA1ZDcwYjMwMTMzNWIzYTUwYWRhNmJlODhiNzQ5ZTBjIn1dLCJ0aXRsZSI6Ik1hciBkZSBBbmEiLCJ0eXBlIjoibWFuaWZlc3QiLCJ2ZXJzaW9uIjoxfQ==",
+   "kind": "manifest"
+  },
+  {
+   "bytes": "eyJvcmlnaW5hbCI6ImI1MzY5YjMyYjhiMTgzZTNhYWUyMzE5MGIzODgwNWEwZjdlNzYwNGJmM2JjNGQ3NWJkZTc3NzE3ZjEzZTQ2NTMiLCJyZWFzb24iOiJNYXIgZGUgQW5hIiwidHJhY2tfaWQiOiI1MDljZjFkZWY5ZmE5ZDI0ZDcxMDkwZTBkYWRmNWM2ODYzYmNlMTAzNDE5YmJhY2VjYTM1YmYwYjE4ODIzZjhlIiwidHlwZSI6InRvbWJzdG9uZSIsInZlcnNpb24iOjF9",
+   "kind": "tombstone"
+  },
+  {
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjU2ZTI2MGI5YjM1MDljYjIzYTlmMWZkNzAwNjgxYWVhMmQwOTZiMTBmZDM1ZjRhZGE0MjBiMzM2ODIyNmJiODAiLCJsaWNlbnNlIjoiQ0MwLTEuMCIsIm9yaWdpbmFsIjoiYjUzNjliMzJiOGIxODNlM2FhZTIzMTkwYjM4ODA1YTBmN2U3NjA0YmYzYmM0ZDc1YmRlNzc3MTdmMTNlNDY1MyIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiIzMGI5NDU5YjE1MzBiYzkxMzMzOWNkMDJkNDczOTI4MzZiNDlmNzBhMjY2MjVmZGFiZDVhZDJkZmE4MDNkNDZmIn0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiIxNTU5YmNkM2YyMzg3NjZiY2E4YzgyYjcxYWQ1YWZmOWQ1YzBkNzkwN2NlOGNjNzc1ZTM2MDA2NGQ5YTBhNWIyIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiI0N2RhOWYwY2Y1ZjBkMjdmMDNlMDI3OTI0MDdjYTA2NzA1ZDcwYjMwMTMzNWIzYTUwYWRhNmJlODhiNzQ5ZTBjIn1dLCJ0aXRsZSI6Ik1hciBkZSBBbmEiLCJ0eXBlIjoibWFuaWZlc3QiLCJ2ZXJzaW9uIjoxLjB9",
+   "kind": null
+  },
+  {
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgw7EiLCAiZHVyYXRpb25fbXMiOjYwMDMsImluaXQiOiI1NmUyNjBiOWIzNTA5Y2IyM2E5ZjFmZDcwMDY4MWFlYTJkMDk2YjEwZmQzNWY0YWRhNDIwYjMzNjgyMjZiYjgwIiwibGljZW5zZSI6IkNDMC0xLjAiLCJvcmlnaW5hbCI6ImI1MzY5YjMyYjhiMTgzZTNhYWUyMzE5MGIzODgwNWEwZjdlNzYwNGJmM2JjNGQ3NWJkZTc3NzE3ZjEzZTQ2NTMiLCJzZWdtZW50cyI6W3siZHVyYXRpb25fbXMiOjIwMDAsImlkIjoiMzBiOTQ1OWIxNTMwYmM5MTMzMzljZDAyZDQ3MzkyODM2YjQ5ZjcwYTI2NjI1ZmRhYmQ1YWQyZGZhODAzZDQ2ZiJ9LHsiZHVyYXRpb25fbXMiOjIwMDEsImlkIjoiMTU1OWJjZDNmMjM4NzY2YmNhOGM4MmI3MWFkNWFmZjlkNWMwZDc5MDdjZThjYzc3NWUzNjAwNjRkOWEwYTViMiJ9LHsiZHVyYXRpb25fbXMiOjIwMDIsImlkIjoiNDdkYTlmMGNmNWYwZDI3ZjAzZTAyNzkyNDA3Y2EwNjcwNWQ3MGIzMDEzMzViM2E1MGFkYTZiZTg4Yjc0OWUwYyJ9XSwidGl0bGUiOiJNYXIgZGUgQW5hIiwidHlwZSI6Im1hbmlmZXN0IiwidmVyc2lvbiI6MX0=",
+   "kind": null
+  },
+  {
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgw7EiLCJkdXJhdGlvbl9tcyI6NjAwMywiaW5pdCI6IjU2ZTI2MGI5YjM1MDljYjIzYTlmMWZkNzAwNjgxYWVhMmQwOTZiMTBmZDM1ZjRhZGE0MjBiMzM2ODIyNmJiODAiLCJsaWNlbnNlIjoiQ0MwLTEuMCIsIm9yaWdpbmFsIjoiYjUzNjliMzJiOGIxODNlM2FhZTIzMTkwYjM4ODA1YTBmN2U3NjA0YmYzYmM0ZDc1YmRlNzc3MTdmMTNlNDY1MyIsInNlZ21lbnRzIjpbeyJkdXJhdGlvbl9tcyI6MjAwMCwiaWQiOiIzMGI5NDU5YjE1MzBiYzkxMzMzOWNkMDJkNDczOTI4MzZiNDlmNzBhMjY2MjVmZGFiZDVhZDJkZmE4MDNkNDZmIn0seyJkdXJhdGlvbl9tcyI6MjAwMSwiaWQiOiIxNTU5YmNkM2YyMzg3NjZiY2E4YzgyYjcxYWQ1YWZmOWQ1YzBkNzkwN2NlOGNjNzc1ZTM2MDA2NGQ5YTBhNWIyIn0seyJkdXJhdGlvbl9tcyI6MjAwMiwiaWQiOiI0N2RhOWYwY2Y1ZjBkMjdmMDNlMDI3OTI0MDdjYTA2NzA1ZDcwYjMwMTMzNWIzYTUwYWRhNmJlODhiNzQ5ZTBjIn1dLCJ0aXRsZSI6Ik1hciBkZSBBbmEiLCJ0eXBlIjoib3RoZXIiLCJ2ZXJzaW9uIjoxfQ==",
+   "kind": null
+  },
+  {
+   "bytes": "AAAAHGZ0eXBpc282",
+   "kind": null
+  },
+  {
+   "bytes": "eyJub3QiOiJhIG1hbmlmZXN0In0=",
+   "kind": null
+  },
+  {
+   "bytes": "eyJhcnRpc3QiOiJBcnRpc3RhIDAgXHUwMGYxIiwiZHVyYXRpb25fbXMiOjYwMDMsImluaXQiOiI1NmUyNjBiOWIzNTA5Y2IyM2E5ZjFmZDcwMDY4MWFlYTJkMDk2YjEwZmQzNWY0YWRhNDIwYjMzNjgyMjZiYjgwIiwibGljZW5zZSI6IkNDMC0xLjAiLCJvcmlnaW5hbCI6ImI1MzY5YjMyYjhiMTgzZTNhYWUyMzE5MGIzODgwNWEwZjdlNzYwNGJmM2JjNGQ3NWJkZTc3NzE3ZjEzZTQ2NTMiLCJzZWdtZW50cyI6W3siZHVyYXRpb25fbXMiOjIwMDAsImlkIjoiMzBiOTQ1OWIxNTMwYmM5MTMzMzljZDAyZDQ3MzkyODM2YjQ5ZjcwYTI2NjI1ZmRhYmQ1YWQyZGZhODAzZDQ2ZiJ9LHsiZHVyYXRpb25fbXMiOjIwMDEsImlkIjoiMTU1OWJjZDNmMjM4NzY2YmNhOGM4MmI3MWFkNWFmZjlkNWMwZDc5MDdjZThjYzc3NWUzNjAwNjRkOWEwYTViMiJ9LHsiZHVyYXRpb25fbXMiOjIwMDIsImlkIjoiNDdkYTlmMGNmNWYwZDI3ZjAzZTAyNzkyNDA3Y2EwNjcwNWQ3MGIzMDEzMzViM2E1MGFkYTZiZTg4Yjc0OWUwYyJ9XSwidGl0bGUiOiJNYXIgZGUgQW5hIiwidHlwZSI6Im1hbmlmZXN0IiwidmVyc2lvbiI6MX0=",
+   "kind": null
+  }
+ ],
+ "stores": [
+  "store-1",
+  "store-2",
+  "store-3",
+  "store-4",
+  "store-5"
+ ],
+ "orders": [
+  {
+   "id": "89fa4bd4b9d6b5bd8fdc2a138f22a29adab7d21b5c9dd142c2f6e1d310ca39d5",
+   "order": [
+    "store-2",
+    "store-3",
+    "store-5",
+    "store-1",
+    "store-4"
+   ]
+  },
+  {
+   "id": "ad3943fa93d3826e9f1fecba58c19282696e480232cc25731d7e74b0f280d049",
+   "order": [
+    "store-1",
+    "store-4",
+    "store-5",
+    "store-2",
+    "store-3"
+   ]
+  },
+  {
+   "id": "858d4ce71a43b2884e289ad7082e97405dfeb501570bf98395ec9d163b216ec9",
+   "order": [
+    "store-4",
+    "store-2",
+    "store-3",
+    "store-5",
+    "store-1"
+   ]
+  },
+  {
+   "id": "303e55798e9d33606722e591ef71c2dd2f3c6e0cf528cc62d6a7290df3df3325",
+   "order": [
+    "store-4",
+    "store-5",
+    "store-2",
+    "store-3",
+    "store-1"
+   ]
+  },
+  {
+   "id": "c5f5cec0b1afa80813447cff23d2564c3dcc84c8445f5ac061d53204e04e27cc",
+   "order": [
+    "store-4",
+    "store-5",
+    "store-3",
+    "store-1",
+    "store-2"
+   ]
+  },
+  {
+   "id": "9ea70967f3962031391feb042c81656548993167c4f064680cab48331807d95a",
+   "order": [
+    "store-4",
+    "store-5",
+    "store-2",
+    "store-3",
+    "store-1"
+   ]
+  },
+  {
+   "id": "620c70883fa810fbf8cdb706bb46221fd6b7912035b7c36f2b016c3fad9f85ec",
+   "order": [
+    "store-3",
+    "store-5",
+    "store-2",
+    "store-1",
+    "store-4"
+   ]
+  },
+  {
+   "id": "9f2f4b69491cbc1d50cfb245cc87ec621a71d54df9c6c76b79e9b5127cd91542",
+   "order": [
+    "store-4",
+    "store-5",
+    "store-1",
+    "store-2",
+    "store-3"
+   ]
+  },
+  {
+   "id": "995c0db56eb19be5422a3dc3481575060652491b7a01ff3c731dc171d997f5e2",
+   "order": [
+    "store-1",
+    "store-5",
+    "store-4",
+    "store-3",
+    "store-2"
+   ]
+  },
+  {
+   "id": "a63440914dbb1e10beea2cbca8dce74b1a488b0a0badadc3fcc702cf18d13e78",
+   "order": [
+    "store-2",
+    "store-4",
+    "store-1",
+    "store-5",
+    "store-3"
+   ]
+  },
+  {
+   "id": "9f51864a6787b248f28cfc397b262e881d3e023a477923b9a872beed5fad6106",
+   "order": [
+    "store-3",
+    "store-4",
+    "store-2",
+    "store-1",
+    "store-5"
+   ]
+  },
+  {
+   "id": "e37400afb9869129ff3332e8d3dae0f573fbe2e05fb4a31d709a53651ccf2216",
+   "order": [
+    "store-4",
+    "store-2",
+    "store-3",
+    "store-1",
+    "store-5"
+   ]
+  },
+  {
+   "id": "0b660f2b1f9abe04db2a802ec7982ed68a6296a0bd7bcbc535715f5daaece338",
+   "order": [
+    "store-1",
+    "store-4",
+    "store-3",
+    "store-5",
+    "store-2"
+   ]
+  },
+  {
+   "id": "b1a17a88b246340c99b25e4a10096ef8700ef95969ee07812d5b0ac550799c4a",
+   "order": [
+    "store-3",
+    "store-1",
+    "store-2",
+    "store-5",
+    "store-4"
+   ]
+  },
+  {
+   "id": "32b89ee00e659b77e1935923e13ca9dd0d2df7a7d25be11e4a25fba2d3fbf7e8",
+   "order": [
+    "store-3",
+    "store-2",
+    "store-5",
+    "store-1",
+    "store-4"
+   ]
+  },
+  {
+   "id": "75be461e1a21c43306c1127d6245a58d2495777c9c408600e1c3f93b83b06189",
+   "order": [
+    "store-2",
+    "store-5",
+    "store-4",
+    "store-3",
+    "store-1"
+   ]
+  },
+  {
+   "id": "d859559584cae0e93bb0f06836f59442fd8d73d5574bf6a8a7c14d6aa05c4fd6",
+   "order": [
+    "store-5",
+    "store-3",
+    "store-4",
+    "store-1",
+    "store-2"
+   ]
+  },
+  {
+   "id": "4b5781de5e534b034a909dad8da3a2f3ad8bf0b278e217ceafea4562df0fae6f",
+   "order": [
+    "store-4",
+    "store-5",
+    "store-3",
+    "store-1",
+    "store-2"
+   ]
+  },
+  {
+   "id": "3ae2da64eee451d4a7c46dcba91790247f80131448b9a6e180dc593f936e3f2c",
+   "order": [
+    "store-2",
+    "store-1",
+    "store-4",
+    "store-3",
+    "store-5"
+   ]
+  },
+  {
+   "id": "dd054772c7f12e2d18796853088c0a4794c88d5e96f40f598a7ca0e9dc4f4808",
+   "order": [
+    "store-3",
+    "store-5",
+    "store-4",
+    "store-2",
+    "store-1"
+   ]
+  },
+  {
+   "id": "36e1128c62c00b63f69985872d917741325c3d35d022eb7f9239f79f27f071a9",
+   "order": [
+    "store-5",
+    "store-2",
+    "store-1",
+    "store-4",
+    "store-3"
+   ]
+  },
+  {
+   "id": "a785b6aecfcf0bbfac6241b693d602d4926e975cedf07a222dfb803e4d45eb8d",
+   "order": [
+    "store-1",
+    "store-2",
+    "store-4",
+    "store-5",
+    "store-3"
+   ]
+  },
+  {
+   "id": "443d90c71df03bfbffc7acc20330ee694ba4ca8417d2b16d101e7d16fe790b9f",
+   "order": [
+    "store-2",
+    "store-1",
+    "store-3",
+    "store-4",
+    "store-5"
+   ]
+  },
+  {
+   "id": "1fc08f50c07025508ced5ee46550b4552599b22261edb218c684995b05f93d04",
+   "order": [
+    "store-5",
+    "store-2",
+    "store-3",
+    "store-4",
+    "store-1"
+   ]
+  },
+  {
+   "id": "96faf8cf86cffe9e3c93f2c26288b65de6cc4cb6ab990be013253bf484e5110d",
+   "order": [
+    "store-3",
+    "store-1",
+    "store-4",
+    "store-2",
+    "store-5"
+   ]
+  },
+  {
+   "id": "5a24d3db933079ccbee75023d7eb5ca92ff5c224dde81400e3182e2354adc1a5",
+   "order": [
+    "store-2",
+    "store-3",
+    "store-4",
+    "store-5",
+    "store-1"
+   ]
+  },
+  {
+   "id": "797a079a8d0f6888fa82288ca229413e95a3c96f72b19a4df2922522d6a6206b",
+   "order": [
+    "store-3",
+    "store-5",
+    "store-4",
+    "store-2",
+    "store-1"
+   ]
+  },
+  {
+   "id": "d5d1450093fd4d35c1b0d4e8a85ae031e04f08c2be7baa277866b34550287a88",
+   "order": [
+    "store-4",
+    "store-3",
+    "store-5",
+    "store-2",
+    "store-1"
+   ]
+  },
+  {
+   "id": "600907a8cb8323d1061c75249944467e1fc59520b92484522217e6f0349dff5e",
+   "order": [
+    "store-5",
+    "store-3",
+    "store-1",
+    "store-4",
+    "store-2"
+   ]
+  },
+  {
+   "id": "3d22f24cce07834ccac0ec3c6025e6f512c07f3afcbafa959c2236c525ff21ce",
+   "order": [
+    "store-2",
+    "store-3",
+    "store-5",
+    "store-1",
+    "store-4"
+   ]
+  },
+  {
+   "id": "2f1e10761d810309acce4f0f04fd15be64689f05baa3c3eb203d32e1d508d039",
+   "order": [
+    "store-5",
+    "store-1",
+    "store-3",
+    "store-2",
+    "store-4"
+   ]
+  },
+  {
+   "id": "6bd0bd92d09be9e73d041bf6eea312a8d72102138c92a1b0c4db6077d651fe48",
+   "order": [
+    "store-1",
+    "store-3",
+    "store-5",
+    "store-4",
+    "store-2"
+   ]
+  },
+  {
+   "id": "e1ca268eff169635c3b1b41eb2238d9027161820d35f74fc4b7514cb0bdb7d10",
+   "order": [
+    "store-1",
+    "store-5",
+    "store-3",
+    "store-4",
+    "store-2"
+   ]
+  },
+  {
+   "id": "d06091a8a43d3cb15f9d23e20b7b35907eda8164c0dba77dc333743662cd5b40",
+   "order": [
+    "store-1",
+    "store-5",
+    "store-2",
+    "store-3",
+    "store-4"
+   ]
+  },
+  {
+   "id": "79e3be99f1dab2ec05309b3d3d444400e99be7ae779db555c16352f62f461ddb",
+   "order": [
+    "store-3",
+    "store-5",
+    "store-2",
+    "store-4",
+    "store-1"
+   ]
+  },
+  {
+   "id": "1e094321bcaf05c6a731ca45a9e4961278c2858082e2f44fedfdff6c7a03da82",
+   "order": [
+    "store-5",
+    "store-2",
+    "store-3",
+    "store-4",
+    "store-1"
+   ]
+  },
+  {
+   "id": "5a2c3497d86ecbc6b774983cf14cae8412fb2f67545d25b1e0dc2c680b573f59",
+   "order": [
+    "store-2",
+    "store-1",
+    "store-4",
+    "store-3",
+    "store-5"
+   ]
+  },
+  {
+   "id": "2531f5cd314cca7fee501adc4e6a6b5c6409573fa1d130964019371df12e5c05",
+   "order": [
+    "store-1",
+    "store-3",
+    "store-4",
+    "store-5",
+    "store-2"
+   ]
+  },
+  {
+   "id": "024de3ded4582b23e5556a9b821e8906bccbb61354707e4088f40d4eeb09495b",
+   "order": [
+    "store-3",
+    "store-5",
+    "store-2",
+    "store-4",
+    "store-1"
+   ]
+  },
+  {
+   "id": "3e80907fa114864aa36147d592bce4665c064f165d2e1bdf3852a364276d3c0f",
+   "order": [
+    "store-2",
+    "store-3",
+    "store-1",
+    "store-4",
+    "store-5"
+   ]
+  }
+ ],
+ "normalize": [
+  {
+   "input": "  Café  ",
+   "output": "Café"
+  },
+  {
+   "input": "　Wide space　",
+   "output": "Wide space"
+  },
+  {
+   "input": "\u001cSeparators\u001f",
+   "output": "Separators"
+  },
+  {
+   "input": " nbsp ",
+   "output": "nbsp"
+  },
+  {
+   "input": " line ",
+   "output": "line"
+  },
+  {
+   "input": "​zero width​",
+   "output": "​zero width​"
+  },
+  {
+   "input": "next line",
+   "output": "next line"
+  },
+  {
+   "input": "Ａｂｃ",
+   "output": "Ａｂｃ"
+  }
+ ],
+ "matches": [
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "",
+   "matches": true
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "cancion",
+   "matches": true
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "CUNA jose",
+   "matches": true
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "nunez",
+   "matches": true
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "strasse",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "five",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "flowers",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "xii",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "angstrom",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "istanbul",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "i̇stanbul",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "nada",
+   "matches": false
+  },
+  {
+   "title": "Canción de Cuna",
+   "artist": "José Ñúñez",
+   "query": "  cuna　canción ",
+   "matches": true
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "",
+   "matches": true
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "cancion",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "CUNA jose",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "nunez",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "strasse",
+   "matches": true
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "five",
+   "matches": true
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "flowers",
+   "matches": true
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "xii",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "angstrom",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "istanbul",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "i̇stanbul",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "nada",
+   "matches": false
+  },
+  {
+   "title": "Straße",
+   "artist": "ﬁve ﬂowers",
+   "query": "  cuna　canción ",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "",
+   "matches": true
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "cancion",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "CUNA jose",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "nunez",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "strasse",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "five",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "flowers",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "xii",
+   "matches": true
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "angstrom",
+   "matches": true
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "istanbul",
+   "matches": true
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "i̇stanbul",
+   "matches": true
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "nada",
+   "matches": false
+  },
+  {
+   "title": "Ⅻ Ångström",
+   "artist": "İstanbul",
+   "query": "  cuna　canción ",
+   "matches": false
+  }
+ ]
+}
