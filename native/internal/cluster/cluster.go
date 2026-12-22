@@ -66,8 +66,9 @@ type Cluster struct {
 	// ping, keeps a store with a slow disk from being readmitted still slow.
 	probeID map[string]string
 
-	stop context.CancelFunc
-	wg   sync.WaitGroup
+	stop    context.CancelFunc
+	closing <-chan struct{} // closed by Close
+	wg      sync.WaitGroup
 }
 
 // Connect prepares the connections and asks every store who it is. A store
@@ -85,7 +86,7 @@ func Connect(ctx context.Context, cfg config.Client, m members.Members, opID str
 			HedgeMin: cfg.HedgeMin, HedgeDelay: cfg.HedgeDelay,
 		}),
 		budget: newBudget(cfg.RetryBudget), minRate: cfg.MinWriteMBps * 1e6, cfg: cfg, log: log,
-		inFlight: map[string]int{}, probeID: map[string]string{}, stop: stop,
+		inFlight: map[string]int{}, probeID: map[string]string{}, stop: stop, closing: background.Done(),
 	}
 	for _, s := range m.Stores {
 		conn, err := rpc.Dial(s.Name, s.Address, params)

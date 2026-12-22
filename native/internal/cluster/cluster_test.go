@@ -243,6 +243,91 @@ func TestASlowStoreIsHedgedAndTheReadIsTraced(t *testing.T) {
 	}
 }
 
+// The hedge wins long before the frozen store's timeout, so the read must not
+// be what decides: the loser is waited for.
+func TestAFrozenStoreThatLosesAHedgeEndsUpSuspect(t *testing.T) {
+	c, stores := setup(t, nil)
+	obj, order := put(t, c, "segment")
+	get := func() time.Duration {
+		started := time.Now()
+		if _, err := c.Get(within(t, 5*time.Second), "op", obj.ID); err != nil {
+			t.Fatal(err)
+		}
+		return time.Since(started)
+	}
+	get()
+	stores.Freeze(order[0])
+	if took := get(); took > 150*time.Millisecond {
+		t.Errorf("took %v: it waited for the frozen store", took)
+	}
+	asked := stores.Calls(order[0], "get")
+	get() // the request still out keeps the next read away
+	if got := stores.Calls(order[0], "get"); got != asked {
+		t.Errorf("the frozen store was asked %d more times", got-asked)
+	}
+	for limit := time.Now().Add(time.Second); !c.detector.IsSuspect(order[0]); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(limit) {
+			t.Fatal("it was never suspected")
+		}
+	}
+}
+
+func TestASlowLoserThatAnswersInTimeIsNotSuspect(t *testing.T) {
+	c, stores := setup(t, nil)
+	obj, order := put(t, c, "segment")
+	if _, err := c.Get(within(t, 5*time.Second), "op", obj.ID); err != nil {
+		t.Fatal(err)
+	}
+	stores.Delay(order[0], 80*time.Millisecond)
+	if _, err := c.Get(within(t, 5*time.Second), "op", obj.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if c.detector.IsSuspect(order[0]) {
+		t.Error("it answered within its timeout")
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if n := c.inFlight[order[0]]; n != 0 {
+		t.Errorf("%d requests still counted", n)
+	}
+}
+
+func TestALoserCutByTheDeadlineOfTheOperationIsNotSuspect(t *testing.T) {
+	c, stores := setup(t, nil)
+	obj, order := put(t, c, "segment")
+	if _, err := c.Get(within(t, 5*time.Second), "op", obj.ID); err != nil {
+		t.Fatal(err)
+	}
+	stores.Freeze(order[0])
+	if _, err := c.Get(within(t, 100*time.Millisecond), "op", obj.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(400 * time.Millisecond)
+	if c.detector.IsSuspect(order[0]) {
+		t.Error("it had not used up its timeout")
+	}
+}
+
+func TestCloseDoesNotWaitForAHungLoser(t *testing.T) {
+	stores := testcluster.New(t)
+	c, _, err := Connect(within(t, 5*time.Second), stores.Config(map[string]string{"DTN_HEDGE_DELAY_MS": "0"}), stores.Members, "op", testLog(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	obj, order := put(t, c, "segment")
+	stores.Freeze(order[0])
+	c.detector.Readmit(order[0])
+	if _, err := c.Get(within(t, 30*time.Second), "op", obj.ID); err != nil {
+		t.Fatal(err)
+	}
+	started := time.Now()
+	c.Close()
+	if took := time.Since(started); took > time.Second {
+		t.Errorf("Close took %v", took)
+	}
+}
+
 func TestWithoutBudgetAReadIsNotHedgedButStillMovesOn(t *testing.T) {
 	c, stores := setup(t, map[string]string{"DTN_RETRY_BUDGET": "0"})
 	obj, order := put(t, c, "segment")

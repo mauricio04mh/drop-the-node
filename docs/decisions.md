@@ -4,6 +4,8 @@ Este documento recorre los problemas que el sistema tiene que resolver. Para cad
 
 Las decisiones no son definitivas: si aparece una opción mejor, se revisan.
 
+El sistema tiene dos implementaciones: el prototipo sobre Ray, en Python, y la versión nativa, en Go, donde cada mecanismo distribuido es código propio. Las decisiones valen para las dos. Donde el prototipo hace algo distinto, una línea **En el prototipo** lo indica.
+
 Notación usada en todo el documento:
 
 - **S:** número de almacenes.
@@ -25,9 +27,9 @@ El sistema ofrece cuatro operaciones:
 - **Subir** una pista con licencia adecuada.
 - **Buscar y listar** pistas por sus metadatos.
 - **Reproducir** una pista desde almacenamiento distribuido, y seguir dando servicio útil si cae una fuente y queda otra válida.
-- **Retirar** una pista, por ejemplo si se descubre que no tenía una licencia adecuada. La retirada es definitiva.
+- **Retirar** una pista, por ejemplo si se descubre que no tenía una licencia adecuada o que sus metadatos están mal. La retirada es definitiva.
 
-No se ofrece **editar** una pista ya subida: para corregir algo, se sube de nuevo. La razón está en «Dónde viven los metadatos de cada pista»: sin edición, ningún dato guardado cambia nunca, y eso evita tener que ordenar escrituras entre réplicas.
+No se ofrece **editar** una pista ya subida: para corregir algo, se sube de nuevo y se retira la anterior (ver «Cómo se retira una pista»). La razón está en «Dónde viven los metadatos de cada pista»: sin edición, ningún dato guardado cambia nunca, y eso evita tener que ordenar escrituras entre réplicas.
 
 Metadatos mínimos de una pista:
 
@@ -42,18 +44,34 @@ La lista se puede ampliar sin afectar a ninguna otra decisión.
 
 ### Modelo de fallos
 
-«Tolerante a fallos» solo significa algo si se dice a qué fallos. Se toleran:
+«Tolerante a fallos» solo significa algo si se dice a qué fallos. Cada almacén corre en su propio nodo (ver «Qué es un nodo»), y se toleran:
 
 - **Caídas de proceso con recuperación** (*crash-recovery*): un almacén puede detenerse de golpe y volver más tarde con lo que tenía guardado en disco.
-- **Lentitud:** un almacén vivo puede tardar más de lo esperado en responder.
+- **Caídas de nodo:** un nodo entero se detiene de golpe, con todos sus procesos. Puede volver con su disco, volver sin él o no volver.
+- **Lentitud:** un almacén vivo puede tardar más de lo esperado en responder, porque está sobrecargado o porque la red hasta él va lenta.
+- **Pérdida de mensajes** en la red.
+- **Particiones de red:** grupos de nodos que dejan de alcanzarse entre sí y vuelven a alcanzarse más tarde (ver «Qué pasa durante una partición»).
 - **Corrupción de datos en disco**, que se detecta y se repara.
-- **Almacenes inaccesibles** por un fallo de red o por pérdida de mensajes. Para el cliente, un almacén que no responde es indistinguible de uno caído, así que cuenta como caído: todas las garantías valen contando juntos los caídos y los inaccesibles. Dos clientes que alcanzan almacenes distintos nunca ven datos contradictorios, porque los objetos no cambian.
 
-Cada uno se puede provocar a voluntad (principio P8), con una orden de `dtn.admin` o un botón del panel web («Cómo se usa el sistema desde un navegador»): `crash` mata el proceso de un almacén (caída con recuperación); `freeze` y `resume` lo congelan y lo reanudan, de modo que sigue vivo pero no responde (inaccesible, o lento sin límite); `corrupt` daña en el disco su copia de un objeto. La lentitud moderada, un almacén que responde pero tarde, todavía no tiene forma de provocarse en el prototipo.
+Para el cliente, un almacén que no responde es indistinguible de uno caído, así que cuenta como caído: todas las garantías valen contando juntos los caídos y los inaccesibles. Dos clientes que alcanzan almacenes distintos nunca ven datos contradictorios, porque los objetos no cambian: como mucho, uno ve algo que el otro todavía no ve.
 
-No se toleran comportamientos maliciosos (fallos bizantinos). Todos los almacenes corren en la misma máquina, así que un fallo de la máquina los afecta a todos a la vez (fallo correlacionado).
+El objetivo de tolerancia es **dos componentes caídos a la vez**, sean dos procesos, dos nodos o un proceso y otro nodo: el cliente sigue funcionando y el sistema vuelve solo a su redundancia. Ningún componente existe una sola vez si su caída afecta al cliente o a la recuperación.
 
-Tampoco se tolera la caída de los procesos de Ray, que el prototipo supone que no fallan. `gcs_server` es uno solo y guarda en memoria el registro de los actores y la decisión de reiniciarlos. Se comprobó matándolo mientras sonaba una pista: los clientes ya conectados siguieron funcionando, porque hablan directamente con los almacenes, pero ningún cliente nuevo pudo conectarse, y a los 60 s se cerraron todos los procesos de Ray, almacenes y reproducción incluidos. Es un punto único de fallo del middleware, no del diseño: el diseño no tiene ningún componente central.
+Cada fallo se puede provocar a voluntad (principio P8):
+
+| Fallo | Cómo se provoca |
+|---|---|
+| Caída de un proceso | `kill -9` al proceso del almacén dentro de su nodo |
+| Caída de un nodo | Detener de golpe su contenedor |
+| Nodo que vuelve sin disco | Arrancar el contenedor con el volumen de datos vacío |
+| Almacén colgado | Congelar su proceso (`SIGSTOP`) y reanudarlo (`SIGCONT`) |
+| Red lenta o con pérdidas | `tc netem` en la interfaz del nodo: retraso, variación y pérdida |
+| Partición | Cortar el tráfico entre grupos de nodos y restablecerlo |
+| Copia dañada | Cambiar un byte de un objeto en el disco del nodo |
+
+No se toleran comportamientos maliciosos (fallos bizantinos): los nodos autenticados se consideran honestos (ver «Quién puede hacer qué»). Los nodos son contenedores en una misma máquina física: comparten núcleo, disco y alimentación, así que un fallo de la máquina los afecta a todos a la vez (fallo correlacionado), y los nodos son dominios de fallo independientes solo para lo que se provoca dentro de ellos.
+
+**En el prototipo** todos los almacenes son procesos de una sola máquina, sin nodos ni red entre ellos: se provocan la caída de un proceso, el almacén colgado y la copia dañada, pero no la caída de un nodo ni los fallos de red. Tampoco se tolera la caída de los procesos de Ray, que el prototipo supone que no fallan. `gcs_server` es uno solo y guarda en memoria el registro de los actores y la decisión de reiniciarlos. Se comprobó matándolo mientras sonaba una pista: los clientes ya conectados siguieron funcionando, porque hablan directamente con los almacenes, pero ningún cliente nuevo pudo conectarse, y a los 60 s se cerraron todos los procesos de Ray, almacenes y reproducción incluidos. Es un punto único de fallo del middleware, no del diseño: la versión nativa no tiene ningún componente central.
 
 ---
 
@@ -94,8 +112,8 @@ Es la combinación más pequeña que tolera dos caídas tanto al leer como al es
 |---|---|
 | Corrección | Con como mucho 2 almacenes caídos, todo objeto confirmado sigue legible y toda escritura puede guardar sus 3 réplicas. |
 | Límite | Con 3 o más caídos, algunas pistas no se pueden reproducir. El sistema responde `Unavailable` y nunca entrega datos incorrectos. |
-| Supuesto | Todos los almacenes comparten máquina: se toleran caídas de proceso, no fallos correlacionados de la máquina. |
-| Supuesto | Los procesos de Ray (`gcs_server` y `raylet`) no fallan. Si cae `gcs_server`, a los 60 s se cierran todos los procesos del sistema. |
+| Supuesto | Cada almacén está en su propio nodo, y los nodos no fallan a la vez salvo por un fallo de la máquina física que los aloja. |
+| Supuesto | En el prototipo, los procesos de Ray (`gcs_server` y `raylet`) no fallan. Si cae `gcs_server`, a los 60 s se cierran todos los procesos del sistema. |
 
 ---
 
@@ -115,21 +133,99 @@ Para leer o escribir, un cliente necesita saber qué almacenes forman el sistema
 
 ### Decisión
 
-**Configuración estática de los nombres lógicos.** Con un conjunto pequeño y controlado de almacenes, una lista fija es más simple y más correcta que un registro o un protocolo de gossip, y no introduce ningún componente nuevo que pueda fallar. Los clientes trabajan siempre con el nombre lógico, nunca con el proceso o la dirección, de modo que un almacén reiniciado sigue siendo el mismo para todos.
+**Configuración estática de los nombres lógicos, con un saludo que comprueba la identidad.** Con un conjunto pequeño y controlado de almacenes, una lista fija es más simple y más correcta que un registro o un protocolo de gossip, y no introduce ningún componente nuevo que pueda fallar. Un registro único sería un punto único de fallo, y replicarlo exigiría coordinar sus réplicas para un conjunto que no cambia. Los clientes trabajan siempre con el nombre lógico, nunca con el proceso o la dirección, de modo que un almacén reiniciado sigue siendo el mismo para todos.
+
+1. **Archivo de miembros.** Un archivo, el mismo para todos los procesos, da para cada nombre lógico su dirección (`store-3 → 10.77.0.13:7400`). Las direcciones son IP fijas de la red de los nodos, sin resolución de nombres de por medio.
+2. **Encarnación.** Cada almacén guarda en su carpeta de datos un contador que incrementa y fuerza a disco en cada arranque. Distingue un proceso nuevo del mismo almacén lógico de uno anterior: lo que llega con una encarnación vieja es de un proceso que ya no existe.
+3. **Saludo.** Al conectarse a un almacén, el cliente o el otro almacén pide `ping` y comprueba que responde el nombre lógico esperado en esa dirección, con el mismo S, el mismo N y la misma versión de protocolo. Si no coincide, no trabaja con él y lo registra. Un cambio de encarnación se registra y no invalida nada: los objetos del almacén no cambian al reiniciarse. Además, cada petición lleva el nombre, S, N y la versión que espera quien la envía, y el almacén rechaza sin ningún efecto la que no coincide: gRPC reconecta por su cuenta, y tras una reconexión en esa dirección puede responder otro proceso.
+4. La autenticación del saludo la da el certificado de cada nodo (ver «Quién puede hacer qué»): una dirección que responde con otro nombre, o sin certificado válido, no es un miembro.
+
+**En el prototipo** no hay archivo de miembros ni direcciones: los almacenes son actores con nombre en el espacio de nombres de Ray, que los localiza por su nombre, y la encarnación solo se ve en `ping`.
 
 Cada proceso lee su configuración de su propio entorno, así que nada impide por sí solo que un cliente arranque con otro S u otro N. Con otro S calcularía otros órdenes de colocación; con otro N escribiría otro número de copias y decidiría mal entre `NotFound` y `Unavailable`. Por eso que todos usen los mismos valores se comprueba en vez de suponerse:
 
-1. Cada almacén informa en `ping` del S y el N con que arrancó. Al arrancar los almacenes, y al conectarse un cliente o el agente de reparación, se comparan con los propios y, si no coinciden, el proceso se niega a trabajar con un error que dice qué almacén discrepa.
+1. Cada almacén informa en `ping` del S y el N con que arrancó. Al arrancar los almacenes, y al conectarse un cliente u otro almacén (en el prototipo, el agente de reparación), se comparan con los propios y, si no coinciden, el proceso se niega a trabajar con un error que dice qué almacén discrepa.
 2. La carpeta de datos guarda S y N la primera vez que arrancan los almacenes, y arrancarlos después con otros valores se rechaza. Los datos sobreviven a los procesos: cambiar S reordenaría la colocación de todo lo guardado, y cambiar N cambiaría cuántas copias se esperan de cada objeto.
+3. El archivo de miembros debe listar exactamente S almacenes, y cada proceso lo comprueba al arrancar. S no se deduce de lo que contenga el archivo: un almacén borrado o añadido por error cambiaría el orden de colocación de todo lo guardado sin que nadie lo hubiera decidido.
 
-Los demás parámetros pueden ser distintos en cada proceso: cada cliente tiene su propio detector de fallos, y el agente de reparación indica de forma explícita los segundos de cada borrado.
+Los demás parámetros pueden ser distintos en cada proceso: cada cliente tiene su propio detector de fallos, y quien pide un borrado indica de forma explícita sus segundos.
 
 | Tipo | Declaración |
 |---|---|
 | Supuesto | El conjunto de almacenes no cambia mientras el sistema funciona. |
 | Corrección | Ningún proceso lee ni escribe con un S o un N distintos de los de los almacenes que le responden al conectarse. |
+| Corrección | Ningún proceso trabaja con un almacén cuyo nombre lógico no es el que el archivo de miembros asocia a esa dirección. |
+| Corrección | Ningún proceso arranca con un archivo de miembros que no liste exactamente S almacenes. |
 | Límite | Un almacén que no responde al conectarse no se comprueba. |
-| Límite | Cambiar S o N exige empezar con una carpeta de datos vacía: no hay migración. |
+| Límite | Cambiar S o N exige empezar con una carpeta de datos vacía: no hay migración. Cambiar la dirección de un nodo exige cambiar el archivo de miembros. |
+
+---
+
+## Qué es un nodo
+
+### El problema
+
+Un nodo es un participante que se ejecuta y falla de forma independiente. Hay que decidir qué es un nodo en este despliegue, porque eso fija qué fallos se pueden provocar: la caída de un nodo entero se lleva todos sus procesos, y los fallos de red (lentitud, pérdida, particiones) solo se pueden provocar entre nodos si cada uno tiene su propia red. Además, cada almacén necesita su propio disco, que pueda perderse con él.
+
+### Posibles soluciones
+
+**Procesos de una misma máquina.** Arrancar y matar es inmediato y no hace falta nada más. Pero todos comparten la red de bucle local: no se puede hacer lento a un almacén concreto ni separar dos grupos, y «caída de un nodo» se reduce a matar unos procesos elegidos a mano.
+
+**Espacios de nombres de red de Linux.** Cada nodo tiene su propia interfaz, así que se pueden provocar retrasos, pérdidas y particiones por nodo. Exige guiones propios con privilegios de administrador para crear las interfaces y arrancar procesos dentro, y el disco no queda aislado.
+
+**Contenedores, uno por nodo, arrancados por un guion propio.** Cada contenedor tiene su red, su volumen de datos y sus procesos: detenerlo de golpe es la caída del nodo entero, y dentro de él se provocan retrasos y pérdidas en su interfaz. El guion decide la red, las direcciones y los volúmenes, sin herramientas que tomen decisiones de despliegue por su cuenta. Los nodos siguen compartiendo el núcleo y la máquina.
+
+**Máquinas virtuales o físicas.** Fallos más independientes, pero el despliegue no se reproduce en un solo ordenador.
+
+### Decisión
+
+**Un contenedor por nodo, arrancado por un guion propio.**
+
+1. Una red propia con una IP fija por nodo, la que figura en el archivo de miembros (ver «Cómo sabe cada cliente qué almacenes existen»).
+2. Cada nodo tiene un volumen con su carpeta de datos. Vaciarlo simula un nodo que vuelve sin disco.
+3. El primer proceso del contenedor es el supervisor del nodo, que arranca el almacén (ver «Qué pasa cuando un almacén cae y vuelve»). Si el supervisor muere, muere el contenedor: es una caída del nodo, que ya está cubierta.
+4. Los clientes corren fuera de los nodos de almacenamiento.
+5. El ejecutable del almacén no depende de los contenedores: se configura con el archivo de miembros y variables `DTN_`, así que las pruebas lo arrancan también como procesos locales.
+
+| Tipo | Declaración |
+|---|---|
+| Supuesto | Los nodos comparten la máquina física. Son independientes para las caídas de proceso, de nodo y de red que se provocan, no para un fallo de la máquina. |
+
+**En el prototipo** todos los almacenes son procesos de una sola máquina, lanzados por Ray.
+
+---
+
+## Cómo se comunican los procesos
+
+### El problema
+
+Clientes y almacenes, y los almacenes entre sí, se piden operaciones a través de la red. Hace falta un formato de mensajes y un transporte, y el comportamiento ante fallos de la red forma parte del diseño: una petición puede no llegar, llegar y perder su respuesta, o tardar. El mecanismo elegido no debe decidir por su cuenta a qué almacén se pide algo ni si se repite: elegir réplica, repetir y cambiar de fuente son decisiones del cliente (ver «De qué réplica se lee»).
+
+### Posibles soluciones
+
+**Protocolo propio sobre TCP, con tramas.** Control total de cada byte, de la multiplexación y de la cancelación. Hay que programar y probar la delimitación de mensajes, la correspondencia de respuestas, los plazos, la cancelación y la codificación de errores, sin ganar ninguna garantía.
+
+**HTTP con JSON.** Herramientas comunes y fácil de inspeccionar. Los objetos binarios hay que codificarlos o mandarlos aparte, y los plazos, la cancelación, el envío por partes y los errores se resuelven a mano.
+
+**gRPC con Protocol Buffers.** Contrato con tipos y generación de código, plazos que el servidor conoce, cancelación que llega al servidor, códigos de estado y flujos para enviar un objeto grande por partes. Tiene comportamientos propios que hay que controlar: puede reintentar por su cuenta, elegir entre varias direcciones y reconectar.
+
+### Decisión
+
+**gRPC con Protocol Buffers, usado de forma explícita.**
+
+1. **Una conexión por almacén**, abierta a la dirección del archivo de miembros. Sin resolución de nombres ni reparto de carga de gRPC: a qué almacén va cada petición lo decide el cliente.
+2. **Sin reintentos automáticos** de gRPC. Repetir una petición es una decisión de la aplicación, que sabe qué operaciones son idempotentes (ver «Qué hace el reproductor cuando una lectura falla»). Queda una excepción que gRPC no permite apagar: reenvía por su cuenta una petición que ningún almacén llegó a procesar. No puede causar un segundo efecto.
+3. **Plazos y cancelación** en cada petición. Cuando el cliente cancela la lectura duplicada que sobra, el almacén lo ve y deja de enviar.
+4. **Errores:** cada error del contrato (`NotFound`, `Unavailable`, `Corrupt`, `Invalid`, `Conflict`) viaja con un código de estado y un detalle que conserva su clase y sus campos, como el motivo de saturación o el `op_id`.
+5. **Objetos grandes:** el original de una subida, de hasta `DTN_MAX_UPLOAD_BYTES`, viaja en un flujo de trozos de 1 MiB, que el almacén escribe en disco según llegan, sin tener el objeto entero en memoria; los segmentos, manifiestos y lápidas caben en el primer trozo. Las respuestas que crecen con el número de objetos (`search`, `inventory` y `survey`) también van en un flujo, porque gRPC limita cada mensaje a 4 MiB. Una respuesta cortada es un error, nunca una respuesta más corta.
+6. Los comportamientos de gRPC de los que depende el diseño (que una llamada cancelada llega al servidor, que un plazo vencido no deja la llamada abierta, qué ve el cliente si el servidor muere a mitad, que no hay reintentos ocultos) se fijan con pruebas antes de depender de ellos.
+
+| Tipo | Declaración |
+|---|---|
+| Corrección | Ninguna petición se repite ni se dirige a otro almacén sin que lo decida el código del sistema. |
+| Límite | Un plazo vencido no dice si la petición tuvo efecto: las escrituras con error tienen resultado incierto (ver «Cuándo se considera completa una subida»). |
+
+**En el prototipo** cada llamada es una llamada a un actor de Ray, que la serializa y la lleva por una conexión directa con el proceso del almacén.
 
 ---
 
@@ -203,13 +299,14 @@ El identificador de una pista es el hash de su manifiesto, y el de una lápida, 
 
 - Claves en orden alfabético, sin espacios, codificado en UTF-8. Las duraciones se guardan en milisegundos enteros, para no depender de cómo se escriben los decimales.
 - **Manifiesto:** `{"artist", "duration_ms", "init", "license", "original", "segments": [{"duration_ms", "id"}, …], "title", "type": "manifest", "version": 1}`.
-- **Lápida:** `{"original", "reason", "track_id", "type": "tombstone", "version": 1}`, donde `original` es el hash del archivo original de la pista.
-- Al guardar un objeto, el almacén intenta leerlo como JSON con un `type` conocido. Si lo consigue, lo añade a su índice de manifiestos o de lápidas; si no, es un segmento o un original, y lo trata como bytes opacos. Las lápidas se indexan por `track_id` y por `original`.
+- **Lápida de una grabación:** `{"original", "reason", "track_id", "type": "tombstone", "version": 1}`, donde `original` es el hash del archivo original de la pista.
+- **Lápida de solo una pista:** `{"reason", "scope": "track", "track_id", "type": "tombstone", "version": 1}`. No lleva `original`, así que no alcanza a otras pistas. **En el prototipo** no existe.
+- Al guardar un objeto, el almacén intenta leerlo como JSON con un `type` conocido. Si lo consigue, lo añade a su índice de manifiestos o de lápidas; si no, es un segmento o un original, y lo trata como bytes opacos. Las lápidas se indexan por `track_id` y, las de una grabación, también por `original`.
+- **Las dos implementaciones escriben los mismos bytes.** Así, la misma subida da el mismo identificador en las dos, y se pueden comparar con las mismas pistas. Las reglas exactas: los caracteres no ASCII se escriben tal cual en UTF-8, sin secuencias `\u`, y solo se escapan las comillas, la barra invertida y los caracteres de control; los números son siempre enteros. La versión nativa no usa la serialización JSON estándar de Go, que escapa `<`, `>` y `&`, sino un serializador propio, comprobado contra manifiestos y lápidas generados por el prototipo.
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Con una misma implementación, el mismo contenido de un manifiesto o de una lápida produce siempre el mismo identificador, lo escriba el cliente que lo escriba. |
-| Límite | Dos implementaciones distintas pueden escribir el mismo contenido con bytes distintos y obtener identificadores distintos. |
+| Corrección | El mismo contenido de un manifiesto o de una lápida produce siempre el mismo identificador, lo escriba el cliente que lo escriba y con la implementación que sea. |
 
 ---
 
@@ -323,18 +420,20 @@ La exigencia de licencia adecuada implica poder retirar una pista publicada sin 
 
 **Retirada con lápidas.**
 
-1. La lápida es un objeto inmutable, identificado por su hash. Lleva el identificador de la pista y el hash de su archivo original.
-2. **Se retira la grabación, no solo la pista.** El problema de una licencia es del audio, no del título: la lápida retira también cualquier otra pista con el mismo archivo original, ya subida o que se suba después.
+1. La lápida es un objeto inmutable, identificado por su hash. Lleva el identificador de la pista y, si retira la grabación, el hash de su archivo original.
+2. **Dos alcances: la grabación o solo la pista.** El problema de una licencia es del audio, no del título: la lápida de la grabación, que es la normal, retira también cualquier otra pista con el mismo archivo original, ya subida o que se suba después. Unos metadatos mal escritos son un problema de la pista, no del audio: la lápida de solo la pista se pide de forma explícita y deja disponibles las demás. Con un solo alcance, el de la grabación, quitar una pista mal escrita prohibiría también su versión corregida; con solo el de la pista, una licencia se esquivaría cambiando el título.
 3. **Se replica en todos los almacenes, no solo en N.** El cliente la escribe en todos los que responden y confirma cuando la tienen N; la reparación la copia después a los que faltan. Una lápida ocupa unos cientos de bytes, y así, pasada la reparación, cualquier almacén vivo conoce la retirada, aunque haya más de 2 caídos.
-4. La búsqueda devuelve también las lápidas, y el cliente descarta las pistas retiradas y las que tienen el mismo original.
+4. La búsqueda devuelve también las lápidas, y el cliente descarta las pistas retiradas y las que tienen el original de una grabación retirada.
 5. Antes de empezar a reproducir, el cliente comprueba que no haya lápida (ver «Cómo encuentra el cliente la lápida de una pista»). Una reproducción ya empezada termina normalmente.
-6. Antes de escribir una lápida, el cliente comprueba si ya hay alguna para la pista o su original. Si la hay, no escribe otra: retirar una pista ya retirada no cambia nada, aunque el motivo sea distinto.
+6. Antes de escribir una lápida, el cliente comprueba si lo que se pide ya está cubierto. Si lo está, no escribe otra, aunque el motivo sea distinto. La retirada de la grabación solo la cubre otra de la grabación; la de solo la pista, cualquiera de las dos. Así, quien retira una pista por sus datos y después descubre que no había licencia todavía puede retirar la grabación.
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Con como mucho 2 almacenes caídos, una pista cuya retirada se confirmó no aparece en ninguna búsqueda completa posterior, y tampoco ninguna otra con el mismo archivo original. |
+| Corrección | Con como mucho 2 almacenes caídos, una pista cuya retirada se confirmó no aparece en ninguna búsqueda completa posterior. Si se retiró la grabación, tampoco ninguna otra con el mismo archivo original. |
+| Corrección | Retirar solo una pista no retira ninguna otra. |
 | Objetivo | Tras la reparación, cada lápida está en todos los almacenes, y basta con que responda uno para ver la retirada. |
 | Límite | El original se reconoce por su hash: recodificar o modificar el archivo esquiva la retirada. |
+| Límite | La retirada de solo la pista no protege una licencia: el audio se puede volver a publicar. |
 | Supuesto | Una retirada no se deshace. Deshacerla sería un cambio no monótono y volvería a exigir orden entre réplicas. |
 
 ---
@@ -343,7 +442,7 @@ La exigencia de licencia adecuada implica poder retirar una pista publicada sin 
 
 ### El problema
 
-El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a subir exactamente el mismo audio con los mismos metadatos que una pista retirada, obtiene el mismo identificador, y ese identificador ya tiene lápida. Si cambia los metadatos, obtiene otro identificador, pero el archivo original es el mismo, y la retirada es de la grabación (ver «Cómo se retira una pista»). Hay que decidir qué responde la subida y cuándo lo comprueba.
+El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a subir exactamente el mismo audio con los mismos metadatos que una pista retirada, obtiene el mismo identificador, y ese identificador ya tiene lápida. Si cambia los metadatos, obtiene otro identificador, pero el archivo original es el mismo, y lo que pase depende del alcance de la retirada (ver «Cómo se retira una pista»). Hay que decidir qué responde la subida y cuándo lo comprueba.
 
 ### Posibles soluciones
 
@@ -364,7 +463,7 @@ El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a s
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Con como mucho 2 almacenes caídos, una subida nunca confirma una pista cuya retirada, o la de otra con el mismo original, se confirmó antes de empezar la subida. |
+| Corrección | Con como mucho 2 almacenes caídos, una subida nunca confirma una pista retirada, ni una cuya grabación se retiró, si la retirada se confirmó antes de empezar la subida. |
 
 ---
 
@@ -380,15 +479,17 @@ Retirar es definitivo. Si cualquiera puede hacerlo, cualquiera puede borrar del 
 
 **Solo quien la subió.** Exige identificar a quien sube y guardar esa identidad con la pista, por ejemplo con una clave pública dentro del manifiesto y una firma en la lápida.
 
-**Solo un administrador.** Exige credenciales y decidir dónde viven y cómo se comprueban en cada almacén.
+**Solo quien tiene el papel de revisar licencias.** Exige identificar a cada cliente y que cada almacén compruebe su papel antes de guardar una lápida.
 
 ### Decisión
 
-**En la Fase 1, cualquiera.** La autenticación y los permisos forman parte del modelo de seguridad de la Fase 2. La opción «solo quien la subió» encaja con los objetos inmutables: la clave pública iría en el manifiesto y la firma en la lápida, sin estado que cambie.
+**Solo quien tiene el papel `curator`** (ver «Quién puede hacer qué»). Retirar responde a un problema de licencia, que no tiene por qué descubrir quien subió la pista, y vincular la retirada a quien sube obligaría a guardar su identidad en cada manifiesto. Un almacén solo guarda una lápida que llega de un cliente `curator` o, al reparar, de otro almacén.
 
 | Tipo | Declaración |
 |---|---|
-| Límite | Cualquiera que use el sistema puede retirar cualquier pista. |
+| Corrección | Un cliente sin el papel `curator` no puede retirar ninguna pista: ningún almacén guarda una lápida que venga de él. |
+
+**En el prototipo** no hay autenticación: cualquiera que use el sistema puede retirar cualquier pista.
 
 ---
 
@@ -404,7 +505,7 @@ Antes de reproducir, antes de empezar a escribir una subida y antes de retirar, 
 
 **Calcular el identificador de la lápida.** Solo es posible si la lápida no lleva motivo ni ningún otro dato variable, y entonces se pierde el motivo de la retirada.
 
-**Una consulta por identificador de pista.** Cada almacén indexa sus lápidas por el `track_id` y el `original` que contienen (ver «Cómo se escriben los manifiestos y las lápidas») y responde si tiene alguna para esa pista o ese original. El cliente pregunta a todos los almacenes a la vez, con plazo.
+**Una consulta por identificador de pista.** Cada almacén indexa sus lápidas por el `track_id` y, si lo llevan, el `original` (ver «Cómo se escriben los manifiestos y las lápidas») y responde si tiene alguna para esa pista o ese original. El cliente pregunta a todos los almacenes a la vez, con plazo.
 
 ### Decisión
 
@@ -465,7 +566,7 @@ Por qué este formato:
 
 - fMP4 casi no añade bytes, frente al 24 % o 48 % de MPEG-TS, y ese ahorro se multiplica por las 3 réplicas.
 - Opus da mejor calidad por bit, está libre de patentes y en fMP4 se reproduce sin huecos.
-- Las varias calidades no se adoptan porque, con todos los procesos en una máquina, el ancho de banda no varía. Conservar el original permite añadirlas si ese supuesto cambia.
+- Las varias calidades no se adoptan porque los clientes y los nodos están en la misma máquina o en una red local, donde el ancho de banda no varía. Conservar el original permite añadirlas si ese supuesto cambia.
 
 | Tipo | Declaración |
 |---|---|
@@ -494,10 +595,12 @@ Repetir una subida con resultado incierto es seguro porque produce los mismos id
 
 - Se comprobó codificando dos veces el mismo audio con `ffmpeg` 6.1.1 (Opus a 128 kbit/s, segmentos fMP4 de 2 s): el segmento inicial, los 7 segmentos y la lista de reproducción coinciden byte a byte.
 - Otra versión de `ffmpeg` o del codificador Opus puede producir otros bytes. La versión forma parte de la configuración y se registra al arrancar (principio P6).
+- En la versión nativa, la subida trabaja sobre una copia privada del archivo. Se lee varias veces, para recodificarlo y para enviarlo a cada réplica, y si alguien lo cambiara entre medias, los segmentos y el original serían de grabaciones distintas.
+- Una prueba sube el mismo archivo con el cliente de cada implementación y comprueba que el identificador es el mismo.
 
 | Tipo | Declaración |
 |---|---|
-| Supuesto | Todos los clientes usan la misma implementación y la misma versión de `ffmpeg`. Con versiones o implementaciones distintas, la misma subida puede producir pistas distintas, aunque nunca una pista incorrecta. |
+| Supuesto | Todos los clientes, de cualquiera de las dos implementaciones, usan la misma versión de `ffmpeg` con los mismos argumentos. Con versiones distintas, la misma subida puede producir pistas distintas, aunque nunca una pista incorrecta. |
 
 ---
 
@@ -568,7 +671,9 @@ El requisito central es mantener un servicio útil durante la reproducción aunq
 5. **Modo sin altavoces:** mismo reloj y misma medición, pero las muestras se descartan. Sirve para experimentos automáticos.
 6. **Verificación:** cada segmento entregado ha pasado la comprobación de su hash, y al terminar se comprueba que se entregaron todos los del manifiesto, en orden y sin repetir.
 
-Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería. La salida de audio es `sounddevice` (PortAudio): la tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes. Esa llamada de la tarjeta no puede esperar a nada: dentro de ella el reproductor no escribe en el registro ni recorre la lista de segmentos; los eventos se registran desde el hilo que los reparte. Si la salida no se puede abrir, la sesión termina con `failed` en vez de quedarse sin sonar.
+Comprobado antes de depender de ello: escribiendo a `ffmpeg` por una tubería el segmento inicial y luego los segmentos uno a uno, el audio decodificado es idéntico, muestra a muestra, al de decodificar el archivo completo, y sale a medida que llegan los segmentos (2 s de audio por cada segmento de 2 s), no al cerrar la tubería.
+
+**Salida de audio.** La tarjeta de sonido pide las muestras cuando las necesita (modelo de arrastre), así que un corte medido es un corte que se oye, y al revés. Se descartaron enviar el audio a un reproductor externo, cuyo búfer interno sigue sonando después de que el del cliente se vacíe y desplaza los cortes medidos respecto a los oídos, y una biblioteca de audio distinta en cada implementación. Las dos usan PortAudio: el prototipo a través de `sounddevice` y la versión nativa con un enlace de Go a la misma biblioteca, de modo que una diferencia en los cortes entre las dos solo puede venir de la parte distribuida. La tarjeta de sonido pide las muestras con su propio reloj, y en el modo sin altavoces ese reloj se sustituye por el monótono, con el mismo código para detectar cortes. Esa llamada de la tarjeta no puede esperar a nada: dentro de ella el reproductor no escribe en el registro ni recorre la lista de segmentos; los eventos se registran desde el hilo que los reparte. Si la salida no se puede abrir, la sesión termina con `failed` en vez de quedarse sin sonar.
 
 ---
 
@@ -617,16 +722,23 @@ Cada fragmento tiene N réplicas. Elegir mal significa esperar a un almacén len
 
 **La réplica que respondió más rápido últimamente:** se adapta a almacenes lentos, pero reacciona tarde a un fallo repentino.
 
+**La réplica con menos peticiones en curso de este cliente:** reparte la carga entre las réplicas y evita a la que ya está ocupada. Por sí sola no reacciona antes ante un fallo.
+
+Elegir siempre la primera del orden tiene además un coste de carga: todas las lecturas de una pista muy escuchada van a los mismos almacenes, mientras sus otras réplicas no hacen nada. Con varios clientes escuchando la misma pista se comprobó en el experimento E2.
+
 ### Decisión
 
-**Peticiones duplicadas diferidas, con cancelación.**
+**Peticiones duplicadas diferidas, con cancelación, empezando por la réplica con menos peticiones en curso.**
 
-1. Se pide el fragmento al primer almacén del orden de colocación que no esté marcado como sospechoso.
-2. Si no responde tras un retraso **d**, se pide también al siguiente almacén no sospechoso.
-3. Se usa la primera respuesta válida y se cancela la otra petición. Cancelar no deshace nada, y no hace falta: leer no tiene efectos.
-4. **d** se calcula a partir de la latencia observada (ver «Cómo se detecta que un almacén falla»). Fijar `DTN_HEDGE_DELAY_MS=0` equivale a pedir siempre a dos réplicas.
+1. Las candidatas son los N primeros almacenes no sospechosos del orden de colocación. Se pide el fragmento a la que tiene menos peticiones en curso de este cliente; a igualdad, a la primera del orden.
+2. Si no responde tras un retraso **d**, se pide también a la siguiente candidata, con la misma regla.
+3. Se usa la primera respuesta válida. En la versión nativa, la otra petición no se cancela en el acto: se la deja hasta que venza su plazo de sospecha, y si no ha respondido, el almacén pasa a sospechoso y entonces se cancela. Cancelándola enseguida, un almacén colgado no llegaría a ser sospechoso mientras la duplicación ganara antes de su plazo: se le seguiría preguntando y gastando presupuesto. Mientras está pendiente cuenta como petición en curso, así que las lecturas siguientes prefieren otra réplica. El coste es que una réplica lenta pero viva termina de enviar un fragmento que ya no se necesita. El prototipo la cancela en el acto. En ningún caso hay nada que deshacer: leer no tiene efectos.
+4. **d** se calcula a partir de la latencia observada (ver «Cómo se detecta que un almacén falla»), con un mínimo de `DTN_HEDGE_MIN_MS`. Sin el mínimo, al arrancar una reproducción, cuando todavía no hay estimación y llegan muchas peticiones a la vez, se duplica de más; E1 y E2 lo midieron, y la duplicación crecía con el número de clientes. Fijar `DTN_HEDGE_DELAY_MS=0` equivale a pedir siempre a dos réplicas.
+5. Si fallan las candidatas, se sigue bajando por el orden (ver «Qué hace el reproductor cuando una lectura falla»).
 
-En la medición original de esta técnica sobre BigTable, duplicar tras 10 ms de espera redujo el percentil 99,9 de latencia de 1800 ms a 74 ms, con solo un 2 % más de peticiones.
+En la medición original de las peticiones duplicadas sobre BigTable, duplicar tras 10 ms de espera redujo el percentil 99,9 de latencia de 1800 ms a 74 ms, con solo un 2 % más de peticiones.
+
+**En el prototipo** se empieza siempre por el primer almacén no sospechoso del orden, y no hay mínimo para **d**.
 
 ---
 
@@ -653,8 +765,17 @@ Una lectura puede fallar porque el almacén murió o porque está vivo pero no r
 - **Plazo de sospecha:** SRTT + 4·RTTVAR, acotado entre `DTN_TIMEOUT_MIN_MS` y `DTN_TIMEOUT_MAX_MS`. Un almacén que lo supera, o cuya petición falla porque murió, pasa a **sospechoso** y deja de ser la réplica preferida.
 - **Readmisión:** un almacén sospechoso recibe periódicamente una petición de prueba y vuelve a la lista normal si responde dentro del plazo.
 - **Reloj:** todas las duraciones se miden con un reloj monótono, que no salta cuando se corrige la hora del sistema.
+- **Sin avisos de muerte** en la versión nativa: no hay ningún proceso padre común que vea morir a un almacén. Un almacén caído se manifiesta como conexión rechazada, conexión cortada o plazo vencido, y las tres cuentan como fallo para el detector.
 
 Los valores se ajustarán con experimentos, no por elección a priori.
+
+**Sospechar no es dar por perdido.** La sospecha es una decisión local, rápida y reversible de cada cliente sobre el camino que usa para leer, y solo cambia a quién pide primero. Dar un almacén por **perdido**, para reponer sus réplicas en otros (ver «Cómo se recupera la redundancia perdida»), es otra decisión, lenta y conservadora, porque mueve datos:
+
+- Cada almacén sondea periódicamente a los demás con `ping`, cada `DTN_PROBE_INTERVAL_SECONDS`. La respuesta trae la encarnación, que dice si el almacén se reinició entre dos sondeos.
+- Un almacén que lleva `DTN_STORE_LOST_SECONDS` sin responder a ningún sondeo se da por perdido.
+- Cada almacén decide por su cuenta, con sus propios sondeos. Dos almacenes pueden no estar de acuerdo durante un tiempo, por ejemplo durante una partición, y el diseño lo admite porque reponer es idempotente (ver «Qué pasa durante una partición»).
+
+**En el prototipo** los avisos de muerte los da Ray cuando muere el proceso de un actor, y quien da a un almacén por perdido es el agente de reparación, con la misma regla.
 
 ---
 
@@ -730,14 +851,14 @@ Un almacén solo debe confirmar una escritura cuando el dato sobreviva a los fal
 1. El objeto se escribe en un archivo temporal del mismo directorio y se fuerza con `fsync`.
 2. Se renombra al nombre definitivo (su SHA-256) y se fuerza el directorio con `fsync`.
 3. Solo entonces el almacén confirma.
-4. Cada almacén usa su propio subdirectorio de `DTN_DATA_DIR`.
+4. Cada almacén usa su propia carpeta de datos, `DTN_DATA_DIR`: en la versión nativa, el volumen de su nodo; en el prototipo, un subdirectorio de una carpeta común.
 
 El renombrado es atómico, así que un objeto existe completo o no existe. Dos escrituras simultáneas del mismo objeto tienen el mismo contenido y dejan un único archivo.
 
 | Tipo | Declaración |
 |---|---|
 | Corrección | Toda escritura confirmada por un almacén sobrevive a la caída y el reinicio de su proceso. |
-| Supuesto | El disco respeta `fsync`. Todos los almacenes comparten el mismo disco físico. |
+| Supuesto | El disco respeta `fsync`. Los volúmenes de todos los nodos están en el mismo disco físico, así que un fallo de ese disco los afecta a todos. |
 
 ---
 
@@ -751,17 +872,24 @@ Cada escenario de fallo necesita una historia de recuperación. Un almacén caí
 
 **Lo que cae no vuelve** (*crash-stop*): nada que gestionar, pero el sistema pierde capacidad con cada caída.
 
-**Reinicio automático con el mismo nombre lógico, reconstruyendo su estado desde el disco:** el almacén vuelve solo y con sus datos.
+**Reinicio automático con el mismo nombre lógico, reconstruyendo su estado desde el disco.** El almacén vuelve solo y con sus datos. Falta decidir quién lo relanza:
 
-**Un supervisor propio que relanza almacenes:** totalmente explícito, pero duplica lo que el entorno de ejecución ya ofrece.
+- **un supervisor propio en cada nodo**, que arranca el almacén, espera a que termine y lo vuelve a arrancar: explícito y bajo control del sistema;
+- **la política de reinicio del gestor de contenedores o del sistema operativo:** sin código, pero la decisión de cuándo y cómo relanzar queda fuera del sistema y no se puede registrar ni explicar desde él;
+- **nadie dentro del nodo:** solo la reparación, que copia sus réplicas en otros almacenes. Cada caída breve obligaría a copiar todo lo que guardaba, en vez de releerlo del disco.
 
 ### Decisión
 
-**Reinicio automático con el mismo nombre lógico, reconstruyendo su índice desde el disco.**
+**Reinicio automático con el mismo nombre lógico, por un supervisor propio en cada nodo, reconstruyendo el índice desde el disco.**
 
-- El almacén reiniciado recorre su directorio y reconstruye la lista de objetos que guarda.
+- **Supervisor.** Es el primer proceso del nodo. Arranca el almacén, espera a que termine y lo relanza con una espera creciente entre intentos (de `DTN_RESTART_FIRST_MS` a `DTN_RESTART_MAX_MS`), que vuelve al mínimo cuando el almacén lleva un rato en marcha. Registra cada caída con su causa y cada arranque. Si el supervisor muere, muere el nodo, y eso ya es una caída de nodo.
+- **Un solo proceso por carpeta.** Al arrancar, el almacén toma un bloqueo exclusivo (`flock`) sobre su carpeta de datos. Si otro proceso ya la tiene, termina con un error que lo dice. Así, dos procesos nunca escriben a la vez en la misma carpeta, aunque un error de despliegue monte el mismo volumen en dos nodos. El sistema operativo libera el bloqueo cuando el proceso muere, también con `kill -9`.
+- El almacén reiniciado incrementa su encarnación (ver «Cómo sabe cada cliente qué almacenes existen»), recorre su directorio y reconstruye la lista de objetos que guarda. Solo responde a peticiones cuando ha terminado.
 - Lo que se escribió mientras estuvo caído lo completa la reparación de réplicas.
 - Un almacén reiniciado es una nueva encarnación del mismo almacén lógico. Como sus datos son inmutables, nada de lo que guardaba puede estar desactualizado: como mucho, le falta algo.
+- Si el nodo entero cae, nadie lo relanza dentro del sistema: vuelve cuando se arranca su contenedor. Mientras tanto, la reparación da al almacén por perdido y repone sus réplicas en los demás.
+
+**En el prototipo** quien relanza es Ray (`max_restarts`), y lo que impide dos almacenes con el mismo nombre es su registro de actores.
 
 ---
 
@@ -779,27 +907,41 @@ Tras una caída, los objetos de ese almacén quedan con menos réplicas de las d
 
 **Traspaso con aviso** (*hinted handoff*): el almacén sustituto guarda la réplica y la devuelve al original cuando vuelve. Con rendezvous hashing no hace falta, porque el lector sigue el orden y encuentra la réplica en el sustituto.
 
-**Anti-entropía periódica comparando inventarios:** un agente compara qué guarda cada almacén y repone lo que falte. Repara todo, se lea o no, sin tocar el camino de la reproducción.
+**Anti-entropía periódica comparando inventarios:** se compara qué guarda cada almacén y repone lo que falte. Repara todo, se lea o no, sin tocar el camino de la reproducción.
 
 **Anti-entropía con árboles de Merkle:** detecta diferencias intercambiando muy pocos datos. Solo compensa con volúmenes enormes; con listas de identificadores basta.
 
+Además hay que decidir **quién** repara. El objetivo es que el sistema vuelva solo a su redundancia con dos componentes caídos, sean los que sean:
+
+**Un agente de reparación único, relanzado si cae.** Simple, y una sola vista de todo el sistema. Pero su nodo puede ser uno de los dos caídos: con su nodo y otro almacén caídos, nada se repone hasta que su nodo vuelve.
+
+**Varios agentes, con uno elegido como responsable.** Sobrevive a la caída de cualquiera, pero elegir responsable exige acuerdo entre ellos (*leases* o consenso), y la reparación no necesita exclusividad: copiar un objeto inmutable dos veces no hace daño.
+
+**La reparación dentro de cada almacén.** Cada almacén ejecuta la misma ronda de reparación con su propia vista del sistema. Mientras quede un almacén vivo, hay quien repare, sin ningún componente adicional. Cuesta más tráfico, porque cada almacén pide inventarios a los demás, lo que con pocos almacenes es irrelevante.
+
 ### Decisión
 
-**Anti-entropía periódica comparando inventarios.**
+**Anti-entropía periódica comparando inventarios, ejecutada por cada almacén.**
 
-1. Cada `DTN_REPAIR_INTERVAL_SECONDS`, cuando detecta que un almacén cayó o volvió, y cuando uno lleva `DTN_STORE_LOST_SECONDS` sin responder, el agente de reparación pide a cada almacén, en una sola petición (`survey`), su inventario, sus manifiestos y sus lápidas. Es una sola petición, y no dos seguidas con un plazo común, porque un almacén colgado, que no responde nunca, agotaría el plazo en la primera y la segunda no recibiría respuesta de ninguno: el agente creería que no responde nadie y no repararía nada. Con una, el almacén colgado solo se deja fuera a sí mismo. Se comprobó congelando un almacén con `SIGSTOP`: los otros cuatro cuentan y la réplica que les falta se repone.
-2. Para cada objeto calcula el orden de colocación.
-3. Si tiene menos de N réplicas, lo copia desde una réplica sana, comprobando su hash, en el primer almacén vivo del orden que no lo tenga. Las lápidas son la excepción: se copian a todos los almacenes vivos que no las tengan (ver «Cómo se retira una pista»).
-4. Un almacén que deja de responder no se da por perdido enseguida. Hasta que lleva `DTN_STORE_LOST_SECONDS` sin responder, siguen contando las réplicas de su último inventario; pasado ese plazo, se da por perdido y sus objetos se reponen en los siguientes del orden. Así, un almacén que se reinicia o vuelve tras una caída breve no provoca ninguna copia: sin el plazo, unos segundos de silencio copiaban todo lo que guardaba, una fracción N / S de todo el sistema, y esas copias quedaban de sobra cuando volvía. Hay dos excepciones, que se reponen en el acto porque no se sabe nada de ellas: lo escrito en el almacén después de su último inventario, y todo lo de un almacén que el agente nunca vio responder.
-5. No repone los objetos sin uso (ver «Qué se hace con los objetos que nadie usa»), salvo que algún almacén no haya respondido: entonces no puede saber qué objetos se usan y los repone todos. Si repusiera los objetos sin uso, cada ronda devolvería, con antigüedad nueva, las copias que la limpieza acaba de borrar, y nunca desaparecerían.
-6. Escribir un objeto inmutable es idempotente, así que pueden trabajar varios agentes a la vez, o un agente y una subida, sin coordinarse.
+1. Cada `DTN_REPAIR_INTERVAL_SECONDS`, con un desfase aleatorio para que no coincidan todos, cuando detecta que otro almacén cayó o volvió, y cuando uno lleva `DTN_STORE_LOST_SECONDS` sin responder, el almacén pide a cada uno de los demás, en una sola petición (`survey`), su inventario, sus manifiestos y sus lápidas. Es una sola petición, y no dos seguidas con un plazo común, porque un almacén colgado, que no responde nunca, agotaría el plazo en la primera y la segunda no recibiría respuesta de ninguno: el agente creería que no responde nadie y no repararía nada. Con una, el almacén colgado solo se deja fuera a sí mismo. Se comprobó congelando un almacén con `SIGSTOP`: los otros cuatro cuentan y la réplica que les falta se repone.
+2. Para cada objeto que guarda calcula el orden de colocación.
+3. **Solo repara los objetos de los que es responsable:** aquellos en los que es el primer almacén vivo del orden entre los que tienen una copia. Así, normalmente un solo almacén repara cada objeto, sin acordarlo con nadie. Si dos se creen responsables, porque sus vistas difieren, los dos copian, y el resultado es el mismo.
+4. Si un objeto del que es responsable tiene menos de N réplicas, lo copia, comprobando su hash, en el primer almacén vivo del orden que no lo tenga. Las lápidas son la excepción: se copian a todos los almacenes vivos que no las tengan (ver «Cómo se retira una pista»).
+5. Un almacén que deja de responder no se da por perdido enseguida. Hasta que lleva `DTN_STORE_LOST_SECONDS` sin responder, siguen contando las réplicas de su último inventario; pasado ese plazo, se da por perdido y sus objetos se reponen en los siguientes del orden. Así, un almacén que se reinicia o vuelve tras una caída breve no provoca ninguna copia: sin el plazo, unos segundos de silencio copiaban todo lo que guardaba, una fracción N / S de todo el sistema, y esas copias quedaban de sobra cuando volvía. Hay dos excepciones, que se reponen en el acto porque no se sabe nada de ellas: lo escrito en el almacén después de su último inventario, y todo lo de un almacén que nunca se vio responder.
+6. No repone los objetos sin uso (ver «Qué se hace con los objetos que nadie usa»), salvo que algún almacén no haya respondido: entonces no puede saber qué objetos se usan y los repone todos. Si repusiera los objetos sin uso, cada ronda devolvería, con antigüedad nueva, las copias que la limpieza acaba de borrar, y nunca desaparecerían.
+7. **Copias de más.** Un objeto puede acabar con más de N copias: tras una partición en la que cada lado dio al otro por perdido y repuso, o cuando vuelve un almacén que ya se había dado por perdido. Un almacén borra su copia de un objeto si no está entre los N primeros almacenes vivos del orden, esos N tienen el objeto, respondieron todos los almacenes y su copia tiene más de `DTN_GC_GRACE_SECONDS` de antigüedad, con el mismo borrado condicional que la limpieza (ver «Cómo borra un almacén un objeto sin uso»). Las lápidas no se recortan, porque van a todos.
+8. Escribir un objeto inmutable es idempotente, así que pueden reparar varios almacenes a la vez, o un almacén y una subida, sin coordinarse.
 
-El agente no está en el camino de las lecturas: si cae, el servicio sigue y solo se retrasa la reparación. Se reinicia igual que los almacenes.
+La reparación no está en el camino de las lecturas: aunque falle en un almacén, el servicio sigue, y los demás almacenes reparan.
 
 | Tipo | Declaración |
 |---|---|
 | Objetivo | Tras perderse un almacén, cada objeto vuelve a tener N réplicas en como mucho `DTN_STORE_LOST_SECONDS` más dos periodos de reparación, si quedan almacenes vivos suficientes. |
+| Objetivo | Con dos componentes caídos cualesquiera, quedan almacenes vivos que reparan: no hay ningún proceso de reparación del que dependa la recuperación. |
 | Límite | Mientras un almacén calla sin darse por perdido, los objetos que guarda tienen una réplica menos: aguantan una caída más, no dos. |
+| Límite | Mientras algún almacén no responde, no se recortan las copias de más. |
+
+**En el prototipo** repara un único agente de reparación, un actor de Ray que se reinicia igual que los almacenes. Pide los inventarios a todos los almacenes, repara todos los objetos y no recorta copias de más. Si el agente cae, el servicio sigue y solo se retrasa la reparación.
 
 ---
 
@@ -848,10 +990,15 @@ Un almacén sigue siendo un programa concurrente normal. Si atiende una petició
 
 ### Decisión
 
-**Varios hilos, con un máximo de `DTN_STORE_CONCURRENCY` peticiones simultáneas.**
+**Varias peticiones a la vez, con un máximo de `DTN_STORE_CONCURRENCY` simultáneas.**
 
-- Leer objetos inmutables es seguro desde varios hilos, y la entrada y salida de disco libera el bloqueo global de Python.
+- Leer objetos inmutables es seguro desde varias tareas a la vez.
 - El índice en memoria se protege con un cerrojo, que nunca se mantiene durante una llamada remota.
+- **El trabajo de fondo tiene su propio límite.** La reparación, la limpieza y la comprobación de integridad en segundo plano ocupan como mucho `DTN_BACKGROUND_CONCURRENCY` peticiones, menos que el máximo total, y las copias que piden otros almacenes al reparar cuentan como trabajo de fondo. Así, una reparación grande después de perder un nodo nunca deja sin sitio a las lecturas de una reproducción, que son las que tienen plazo.
+
+- **`ping` no cuenta para el límite.** Es barato y es lo que usan los sondeos para decidir si un almacén está vivo: un almacén ocupado no está caído, y rechazar el sondeo por saturación acabaría dándolo por perdido y reponiendo sus réplicas en otros, justo cuando el sistema está más cargado.
+
+En la versión nativa cada petición es una tarea ligera de Go, y el límite es un semáforo que se comprueba antes de empezar. **En el prototipo** el almacén es un actor de Ray con varios hilos, la entrada y salida de disco libera el bloqueo global de Python, y no hay límite aparte para el trabajo de fondo.
 
 ---
 
@@ -876,9 +1023,18 @@ Un almacén atiende como mucho `DTN_STORE_CONCURRENCY` peticiones a la vez. Hay 
 - **Al leer**, pide a otra réplica y, si reintenta en el mismo almacén, lo hace con espera exponencial (ver «Qué hace el reproductor cuando una lectura falla»).
 - **Al escribir**, reintenta el mismo almacén con espera exponencial, y solo pasa al siguiente del orden si el almacén está caído o es sospechoso. Si escribiera en otro, la réplica quedaría fuera de su sitio: cada lectura posterior preguntaría primero a un almacén que no la tiene, y la reparación no lo corregiría, porque el objeto ya tiene N réplicas.
 
+**Presupuesto de reintentos.** Rechazar en el acto evita colas, pero si cada rechazo o cada fallo se convierte en otro intento, los reintentos de muchos clientes pueden mantener saturado a un almacén que ya se recuperaba (amplificación). Por eso, además de la espera exponencial con variación aleatoria:
+
+- cada cliente lleva un presupuesto: los reintentos y las peticiones duplicadas no pueden superar `DTN_RETRY_BUDGET` (una fracción, por defecto 0,2) de sus peticiones de los últimos 10 s. Agotado el presupuesto, el cliente no duplica: si la réplica pedida falla, pasa a la siguiente tras una espera exponencial en vez de en el acto, y si no responde, cuando vence su plazo de sospecha. Nunca deja de probar las demás réplicas por falta de presupuesto, porque entonces una sola caída podría dar `Unavailable`;
+- hay un mínimo de 10 reintentos o duplicaciones cada 10 s, sea cual sea el tráfico. Sin él, un cliente que hace una sola petición nunca podría duplicarla, y no es ese el que mantiene saturado a un almacén;
+- cada evento del registro dice si es una operación lógica o un intento, para medir la amplificación: intentos enviados entre operaciones lógicas.
+
 | Tipo | Declaración |
 |---|---|
-| Corrección | Un almacén nunca tiene más de `DTN_STORE_CONCURRENCY` peticiones en curso. |
+| Corrección | Un almacén nunca tiene más de `DTN_STORE_CONCURRENCY` peticiones en curso, ni más de `DTN_BACKGROUND_CONCURRENCY` de trabajo de fondo. |
+| Objetivo | Los intentos de un cliente no superan sus primeras peticiones en más de la fracción `DTN_RETRY_BUDGET` más el mínimo, salvo los reintentos ya espaciados: los que esperan a un almacén saturado y los que sustituyen a una réplica que falló. |
+
+**En el prototipo** no hay presupuesto de reintentos.
 
 ---
 
@@ -906,11 +1062,13 @@ Biblioteca del cliente:
 | `search(query)` | Pistas encontradas, si el resultado es completo y qué almacenes no respondieron | — |
 | `list()` | Igual que `search` | — |
 | `play(track_id)` | Una sesión de reproducción: se arranca, se pausa y reanuda, y se detiene; da sus eventos, su estado y su resumen | `Invalid`, `NotFound`, `Unavailable` |
-| `withdraw(track_id, reason)` | — | `Invalid`, `NotFound`, `Unavailable` |
+| `withdraw(track_id, reason, only_track)` | — | `Invalid`, `NotFound`, `Unavailable` |
 
 **Resultado completo:** una búsqueda es completa si los almacenes que no respondieron son menos de N. Así, cada manifiesto tiene al menos una réplica entre los que sí respondieron, y el cliente puede afirmarlo sin consultar nada más. El comportamiento con almacenes inaccesibles queda así expresado en la propia interfaz.
 
-Entre la biblioteca y el almacenamiento replicado hay una frontera, la interfaz `Cluster` (`prototype/dtn/cluster.py`): `put`, `put_everywhere`, `get`, `get_traced` y `scatter`. `get_traced` es `get` diciendo además qué almacén entregó el objeto y por qué no fue el preferido (sospechoso, error, copia dañada o petición duplicada más rápida); la reproducción lo convierte en eventos `segment_received` y `source_switch`. Hay dos implementaciones, la de Ray y una en memoria para las pruebas, y la misma batería de pruebas comprueba las dos.
+Entre la biblioteca y el almacenamiento replicado hay una frontera, la interfaz `Cluster`: `put`, `put_everywhere`, `get`, `get_traced` y `scatter`. `get_traced` es `get` diciendo además qué almacén entregó el objeto y por qué no fue el preferido (sospechoso, error, copia dañada o petición duplicada más rápida); la reproducción lo convierte en eventos `segment_received` y `source_switch`. Cada implementación tiene la suya, que habla con los almacenes, y otra en memoria para las pruebas; la misma batería de pruebas comprueba las dos.
+
+**Sin pasarelas.** El cliente es «inteligente»: elige él mismo a qué almacenes llamar. Se descartó poner servidores intermedios entre los clientes y los almacenes, por ejemplo para usar el sistema desde un navegador remoto: cada uno sería un salto más y un componente más que puede caer, y para no ser un punto único harían falta al menos tres iguales y sin estado. Además serían una interfaz externa nueva que el contrato no tiene.
 
 Interfaz interna de cada almacén: `put(id, data)`, `get(id)`, `inventory()`, `search(query)`, `survey()`, `tombstones(track_id, original)`, `delete_if_older(id, seconds)` y `ping()`. `survey()` sale de «Cómo se recupera la redundancia perdida», y las dos penúltimas, de «Cómo encuentra el cliente la lápida de una pista» y «Cómo borra un almacén un objeto sin uso». La especificación de cada una está en [`contract.md`](contract.md).
 
@@ -935,6 +1093,8 @@ Reproducir y retirar empiezan buscando el manifiesto de una pista. Si ningún al
 ### Decisión
 
 **`NotFound` solo si no respondieron menos de N almacenes. En otro caso, `Unavailable`.** Una pista retirada también da `NotFound`, indicando el motivo.
+
+En la versión nativa, un almacén que superó su plazo de sospecha cuenta como no respondido sin esperar al plazo de la operación: si los demás bastan para afirmar que el objeto no existe, la respuesta sale en ese momento. Si no bastan, se le sigue esperando. Así, un solo almacén colgado no convierte un `NotFound` en un `Unavailable` tardío.
 
 | Tipo | Declaración |
 |---|---|
@@ -965,16 +1125,16 @@ La biblioteca del cliente es la interfaz para otro programa. Para usar el sistem
 | `dtn upload FILE --title T --artist A --license L` | Imprime el identificador de la pista. |
 | `dtn search TEXTO`, `dtn list` | Una línea por pista e indicación de si el resultado es completo. |
 | `dtn play TRACK_ID [--headless]` | Los eventos de la sesión, uno por línea, y un resumen al final. |
-| `dtn withdraw TRACK_ID --reason MOTIVO` | Nada si tiene éxito. |
+| `dtn withdraw TRACK_ID --reason MOTIVO [--only-track]` | Nada si tiene éxito. |
 
 Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 1 cualquier otro final (una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. Toda orden admite `--json` y `-v`.
 
 **Registro.** Cada orden añade al archivo `DTN_LOG_FILE` (por defecto `logs/dtn.log`) su configuración al arrancar y cada operación con su `op_id`, que también registran los almacenes. Así se puede seguir una operación por los registros de todos los procesos (principios P6 y P7), y la salida normal queda limpia para los guiones. Con `-v`, el registro sale además por la salida de errores. El panel web escribe en el mismo archivo. Se descartaron tres alternativas: registrar siempre por la terminal, que mezcla el registro con el resultado de cada orden; registrar solo con `-v`, que incumple «la evidencia se produce por defecto» (P7); y el archivo sin `-v`, que obliga a abrir otro terminal para verlo mientras se trabaja. Si el archivo no se puede escribir, la orden avisa y sigue: perder el registro no debe impedir la operación.
 
-**Conexión con los almacenes.** Cada orden se conecta a los almacenes que están en marcha en la máquina, en el espacio de nombres `DTN_RAY_NAMESPACE`, y comprueba que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen»). Dos casos se distinguen a propósito:
+**Conexión con los almacenes.** Cada orden se conecta a los almacenes del archivo de miembros, presentando el certificado del cliente (ver «Quién puede hacer qué»), y comprueba con el saludo que son quienes dicen ser y que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen»). En el prototipo se conecta a los almacenes que están en marcha en la máquina, en el espacio de nombres `DTN_RAY_NAMESPACE`. En la versión nativa, en cuanto responde el primero, los demás tienen `DTN_TIMEOUT_MIN_MS` para hacerlo: un almacén colgado no debe retrasar todas las órdenes. Los que no respondan empiezan como sospechosos, y no comprobarlos es seguro porque cada petición lleva los mismos datos y el almacén los vuelve a comprobar. Dos casos se distinguen a propósito:
 
-- **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto.
-- **Error de configuración** (un valor mal escrito, o un S o un N distintos de los de los almacenes): código 1, con la variable que falla. No es un resultado del contrato: reintentar no lo arregla, y un guion no debe confundirlo con `Unavailable`.
+- **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto. En la versión nativa, `search` y `list` son la excepción: que no haya almacenes en marcha y que ninguno sea alcanzable se ven igual desde el cliente, y una búsqueda nunca falla por falta de almacenes, así que responden una lista vacía e incompleta.
+- **Error de configuración** (un valor mal escrito, un S o un N distintos de los de los almacenes, o un certificado que falta o no es válido): código 1, con la variable que falla. No es un resultado del contrato: reintentar no lo arregla, y un guion no debe confundirlo con `Unavailable`.
 
 **Eventos de una reproducción:** `started` (con el tiempo hasta empezar a sonar), `segment_received` (qué almacén entregó cada segmento y cuánto tardó), `source_switch` (almacén abandonado, almacén nuevo y motivo), `stall_start` y `stall_end` (un corte y su duración), `paused` y `resumed`, `finished`, `failed` y `stopped`. El resumen final da el número de cortes, su duración total, el número de cambios de fuente y los segmentos obtenidos de cada almacén. Son los datos que necesitan los experimentos.
 
@@ -1022,6 +1182,8 @@ La línea de comandos sirve a los guiones y a los experimentos, pero no deja ver
 | Límite | Una sola reproducción a la vez por panel. |
 
 La guía de uso, con un recorrido para demostrar cada fallo, está en `docs/panel.md`.
+
+El panel descrito es el del prototipo. Si la versión nativa lo tiene, sigue las mismas reglas: lo sirve el propio proceso cliente, solo para `127.0.0.1`, y provoca los fallos con las mismas órdenes que los guiones. No es una pasarela: no atiende a otros usuarios (ver «Qué interfaz se ofrece»).
 
 Comprobado con los almacenes reales y un navegador: con una pista sonando, congelar el almacén resaltado produjo cambios de fuente por petición duplicada y ningún corte; al reanudarlo volvió a servir; y dañar su copia de un segmento produjo un cambio de fuente con motivo `corrupt`. La pista terminó entera y sin cortes, y cada fallo quedó en el registro del panel.
 
@@ -1094,8 +1256,8 @@ Los objetos de una pista retirada, o de una subida abandonada, ocupan espacio in
 
 **Marcar y barrer, con periodo de gracia.**
 
-1. El agente de reparación marca todo objeto referenciado por algún manifiesto no retirado: sus segmentos, su segmento inicial y su original.
-2. Borra los objetos no marcados con más de `DTN_GC_GRACE_SECONDS` de antigüedad (ver «Cómo borra un almacén un objeto sin uso»).
+1. En cada ronda de reparación, el almacén marca todo objeto referenciado por algún manifiesto no retirado de los que le enviaron todos los almacenes: sus segmentos, su segmento inicial y su original.
+2. Borra **sus propias copias** de los objetos no marcados con más de `DTN_GC_GRACE_SECONDS` de antigüedad (ver «Cómo borra un almacén un objeto sin uso»). Cada almacén limpia solo lo suyo, así que la limpieza tampoco depende de ningún proceso único. En el prototipo la hace el agente de reparación, que pide el borrado a cada almacén.
 3. Solo borra si respondieron todos los almacenes. Un manifiesto cuya única réplica está en un almacén que no responde no se conoce, y sus segmentos parecerían sin uso.
 4. Escribir un objeto que ya existe renueva su antigüedad. Sin esto, una subida que reutiliza segmentos antiguos sin uso podría perderlos entre su escritura y la del manifiesto.
 5. La antigüedad se cuenta desde la última escritura o desde que arrancó el almacén, lo que sea más reciente, con un reloj monótono. No depende de la hora del sistema, que puede saltar hacia delante al corregirse y hacer que un objeto recién escrito parezca viejo, y no hay que guardarla en disco: tras un reinicio, todo objeto vuelve a empezar con antigüedad 0, que es la dirección segura.
@@ -1114,23 +1276,159 @@ Los objetos de una pista retirada, o de una subida abandonada, ocupan espacio in
 
 ### El problema
 
-La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con los objetos que nadie usa»). Entre la decisión del agente y el borrado pasa tiempo, y en ese intervalo una subida puede volver a escribir el objeto, renovando su antigüedad, porque lo necesita. Si el borrado no lo tiene en cuenta, borra un objeto que una subida en curso acaba de confirmar.
+La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con los objetos que nadie usa»). Entre la decisión y el borrado pasa tiempo, y en ese intervalo una subida puede volver a escribir el objeto, renovando su antigüedad, porque lo necesita. Si el borrado no lo tiene en cuenta, borra un objeto que una subida en curso acaba de confirmar.
 
 ### Posibles soluciones
 
 **Borrado incondicional, `delete(id)`.** Simple, pero sufre exactamente la carrera descrita.
 
-**Bloquear las subidas durante la limpieza.** Evita la carrera, pero detiene el servicio y exige coordinar a todos los clientes con el agente.
+**Bloquear las subidas durante la limpieza.** Evita la carrera, pero detiene el servicio y exige coordinar a todos los clientes con quien limpia.
 
 **Borrado condicional, `delete_if_older(id, seconds)`.** El almacén borra el objeto solo si, en el momento de borrar, su antigüedad supera `seconds`. La comprobación y el borrado se hacen bajo el cerrojo del índice, así que ninguna escritura del mismo objeto puede colarse entre ambos. La antigüedad la mide el propio almacén con su reloj monótono, así que no hay que comparar relojes de procesos distintos ni depender de la hora del sistema.
 
 ### Decisión
 
-**Borrado condicional, `delete_if_older(id, seconds)`, con `seconds = DTN_GC_GRACE_SECONDS`.** Si el objeto fue reescrito después de que el agente decidiera borrarlo, el almacén no lo borra y responde que se conservó.
+**Borrado condicional, `delete_if_older(id, seconds)`, con `seconds = DTN_GC_GRACE_SECONDS`.** Si el objeto fue reescrito después de que se decidiera borrarlo, el almacén no lo borra y responde que se conservó. En la versión nativa el almacén lo aplica a sus propias copias; en el prototipo lo pide el agente de reparación.
 
 | Tipo | Declaración |
 |---|---|
 | Corrección | Un objeto escrito hace menos de `DTN_GC_GRACE_SECONDS` nunca se borra, aunque el almacén se reinicie entre medias o cambie la hora del sistema. |
+
+---
+
+## Qué pasa durante una partición
+
+### El problema
+
+Una partición separa los nodos en grupos que no se alcanzan entre sí, con clientes a cada lado. Ningún lado puede distinguir que el otro esté caído de que esté separado. Hay que decidir, para cada operación, si sigue funcionando en cada lado, qué puede ver de desactualizado un cliente y qué pasa al sanar la partición.
+
+### Posibles soluciones
+
+**Todo sigue funcionando en los dos lados.** Un lado con menos de N almacenes escribiría menos réplicas y las completaría al sanar (escritura descuidada con traspaso posterior). Máxima disponibilidad, pero rompe la garantía de que toda pista visible tiene todas sus réplicas: una pista confirmada con dos copias se pierde si cae uno de esos dos nodos antes de sanar.
+
+**Leer en cualquier lado y escribir solo donde se alcanzan N almacenes.** Las lecturas no pueden ver datos desactualizados, porque los objetos no cambian: un cliente ve un objeto o no lo ve. Lo único que puede llegar tarde a un lado es una lápida. Las escrituras conservan sus garantías.
+
+**Detener todas las operaciones en el lado pequeño.** Evitaría reproducir una pista retirada en ese lado, pero dejaría sin servicio a sus clientes aunque tengan las réplicas a su alcance.
+
+### Decisión
+
+**Leer en cualquier lado; subir y retirar solo con N almacenes alcanzables.**
+
+Como cada escritura necesita N = 3 de S = 5 almacenes, y 3 es mayoría de 5, **en una partición solo un lado puede subir y retirar**. Los objetos no cambian, así que no hay escrituras contradictorias que reconciliar al sanar: solo copias y lápidas que faltan.
+
+| Operación | Lado con 3 o más almacenes | Lado con 2 o menos |
+|---|---|---|
+| `upload` | Funciona | `Unavailable`, sin escribir nada (no puede comprobar las lápidas) |
+| `search` / `list` | Funciona, `complete = true` | Lo que encuentra, con `complete = false` |
+| `play` | Funciona | Las pistas con alguna réplica a su lado suenan, con `withdrawal_checked = false`; las demás, `Unavailable` |
+| `withdraw` | Funciona | `Unavailable`, resultado incierto |
+
+Es la misma tabla que con almacenes caídos, porque un almacén inaccesible cuenta como caído (ver «Modelo de fallos»).
+
+**Al sanar:**
+
+1. Los sondeos vuelven a responder, y los almacenes reanudan sus rondas de reparación.
+2. La reparación copia a todos las lápidas escritas en el lado grande, y a los almacenes que correspondan las réplicas que falten.
+3. Si la partición duró más de `DTN_STORE_LOST_SECONDS`, cada lado repuso en sus almacenes las réplicas que creía perdidas, y al sanar sobran copias. Se recortan cuando todos responden (ver «Cómo se recupera la redundancia perdida»).
+
+El **tiempo de reconciliación** se cuenta desde que se restablece la red hasta que todas las lápidas están en todos los almacenes y cada objeto tiene sus N réplicas.
+
+| Tipo | Declaración |
+|---|---|
+| Corrección | Durante una partición, ninguna subida ni retirada se confirma en un lado con menos de N almacenes alcanzables. |
+| Corrección | Ningún lado entrega nunca datos distintos de los subidos. |
+| Límite | En un lado con menos de N almacenes, se puede reproducir una pista cuya retirada se confirmó en el otro lado, y la sesión lo indica (`withdrawal_checked = false`). |
+| Objetivo | Tras sanar, las lápidas llegan a todos los almacenes y cada objeto vuelve a N réplicas en el tiempo de reconciliación, que se mide. |
+
+---
+
+## Quién puede hacer qué
+
+### El problema
+
+El sistema guarda audio con licencia y permite retirarlo, y sus nodos se piden copias y borrados entre sí. Sin identidad, cualquiera que alcance la red de los nodos puede leer, subir, retirar o hacerse pasar por un almacén y recibir réplicas. Hay que decidir quién es de confianza para qué, cómo se identifica cada uno y quién comprueba cada permiso.
+
+### Posibles soluciones
+
+**Sin autenticación.** Nada que construir, pero cualquiera puede retirar pistas o hacerse pasar por un almacén.
+
+**Una clave compartida, con la que se firma cada mensaje** (HMAC). Impide que alguien de fuera escriba, pero quien tiene la clave lo puede todo: no hay papeles distintos, y robar la clave de un cliente equivale a robar la de un almacén. Las repeticiones exigen además números de secuencia o marcas de tiempo.
+
+**TLS solo en los almacenes, con tokens para los clientes.** El cliente sabe con quién habla y presenta un token. Pero los almacenes no se identifican entre sí con la misma garantía, y el token viaja en cada petición.
+
+**TLS mutuo con papeles en el certificado.** Cada nodo y cada cliente tiene un certificado firmado por una autoridad propia del sistema, y el canal autentica a los dos extremos. El papel va en el certificado, y cada almacén comprueba en cada petición si ese papel la permite. Exige emitir, distribuir y, si hace falta, renovar certificados.
+
+### Decisión
+
+**TLS mutuo en todas las conexiones, de cliente a almacén y entre almacenes, con el papel en el certificado.**
+
+1. **Autoridad propia.** Un guion crea la autoridad de certificación del sistema y emite un certificado por nodo y por cliente. La clave privada de la autoridad no se copia a ningún nodo.
+2. **Identidad.** El certificado de un almacén lleva su nombre lógico, y el saludo comprueba que coincide con el del archivo de miembros. El de un cliente lleva su nombre y su papel.
+3. **Papeles y permisos.** Cada almacén comprueba el papel antes de atender cada petición:
+
+| Papel | Puede |
+|---|---|
+| `listener` | Buscar, listar y leer objetos (reproducir) |
+| `uploader` | Lo de `listener`, y escribir segmentos, originales y manifiestos |
+| `curator` | Lo de `listener`, y escribir lápidas (retirar) |
+| `store` | Lo que se piden los almacenes entre sí: `ping`, `survey`, leer y escribir objetos al reparar, incluidas las lápidas |
+| `admin` | Lo de `listener`, y consultar las estadísticas de cada almacén |
+
+Una conexión sin certificado válido se rechaza antes de llegar a ninguna operación. Una petición que el papel no permite se rechaza sin ningún efecto, con `Forbidden`: no es `Invalid`, porque la petición está bien formada, y quien la recibe no debe repetirla con la misma identidad.
+
+4. **Repeticiones.** TLS impide reenviar tráfico capturado por alguien de fuera. Un cliente autorizado que repite una petición tampoco causa nada nuevo: escribir un objeto es idempotente, porque su identificador es su hash, y una retirada repetida no escribe una segunda lápida (ver «Cómo se retira una pista»).
+5. **Provocar fallos** no es una operación del sistema: se hace desde la máquina que aloja los nodos, deteniendo contenedores o cambiando su red. Quien controla esa máquina lo controla todo.
+6. **Secretos.** Ningún registro contiene claves privadas ni el contenido de los certificados; solo el nombre y el papel de quien pide.
+
+Modelo de confianza:
+
+| Componente | ¿De confianza? | Identidad | Autoridad | Supuesto |
+|---|---|---|---|---|
+| Almacén | Sí | Certificado con su nombre lógico | Sus copias y la reparación | Puede caer o no responder; no miente |
+| Cliente `listener` | No | Certificado | Solo leer | Puede ser cualquiera con un certificado |
+| Cliente `uploader` | Para subir | Certificado | Añadir objetos; nunca cambiar ni borrar uno, porque el identificador es su hash | Puede subir de más dentro de los límites de subida |
+| Cliente `curator` | Para retirar | Certificado | Retirar pistas y grabaciones, de forma definitiva | Retira solo lo que no tiene licencia adecuada o está mal descrito |
+| Operador de la máquina | Totalmente | Acceso a la máquina | Arrancar, detener y dañar nodos; emitir certificados | — |
+
+| Tipo | Declaración |
+|---|---|
+| Corrección | Una petición de un cliente sin el papel necesario nunca tiene efecto en ningún almacén. |
+| Corrección | Ningún proceso sin certificado de `store` recibe réplicas ni inventarios. |
+| Límite | No hay revocación: un certificado robado vale hasta que se vuelve a crear la autoridad y todos los certificados. |
+| Límite | No hay cuotas: un `uploader` puede llenar los discos dentro de los límites de cada subida. |
+| Fuera de alcance | Un almacén que miente (oculta objetos o falsea inventarios) o una clave de la autoridad robada. |
+
+**En el prototipo** no hay autenticación ni permisos: todo corre en una máquina y se confía en quien tiene acceso a ella.
+
+---
+
+## Cómo se observa el sistema
+
+### El problema
+
+Cada garantía de este documento tiene que poder comprobarse con evidencia (principio P7): seguir una operación a través de todos los nodos, saber cuántos intentos costó, ver la carga de cada almacén y reconstruir lo que vio cada cliente. Los relojes de los nodos no están sincronizados, así que ordenar por la hora de cada registro no basta para explicar qué causó qué.
+
+### Posibles soluciones
+
+**Registros de texto en cada nodo.** Sin nada que construir, pero no se pueden filtrar ni unir de forma fiable.
+
+**Registros estructurados con identificadores estables.** Cada línea es JSON con el nodo, la encarnación y el identificador de la operación, así que se unen los de todos los nodos por operación sin depender de los relojes.
+
+**Además, contadores y distribuciones por almacén.** Peticiones en curso, rechazos y latencias: dicen cómo está cada almacén sin recorrer registros.
+
+**Además, un sistema de trazas distribuidas** con su propio colector. Da trazas con tiempos por tramo, pero añade un servicio más, y lo que aporta ya lo da el identificador de operación en los registros.
+
+### Decisión
+
+**Registros estructurados con identificadores estables, estadísticas por almacén e historia de operaciones en el cliente.**
+
+1. **Registros.** Cada proceso escribe una línea JSON por evento, con `node`, `incarnation`, `op_id`, `attempt`, `event` y la hora del sistema, que solo sirve para situar aproximadamente. El cliente crea un `op_id` por operación lógica y lo envía en los metadatos de cada petición, así que el almacén registra el mismo. `attempt` distingue cada intento de la misma operación.
+2. **Reunir.** Una orden reúne los registros de todos los nodos y del cliente y muestra los de un `op_id`.
+3. **Estadísticas.** Cada almacén responde a `stats` con sus peticiones en curso (en total y de fondo), los rechazos por saturación, las peticiones por tipo, histogramas de latencia (para p50, p95 y p99), lo que copió y recortó la reparación y su encarnación. Los identificadores de operación van a los registros, no a las estadísticas.
+4. **Historia del cliente.** El cliente añade a `DTN_HISTORY_FILE` una línea por operación lógica, al invocarla y al terminar, con su `op_id`, sus argumentos y su resultado. Con las historias de varios clientes se comprueba, por ejemplo, que ninguna búsqueda completa devolvió una pista cuya retirada ya se había confirmado.
+5. **Sin sistema de trazas aparte.**
+
+**En el prototipo** hay registros con `op_id` en las órdenes, los almacenes y el agente, sin `incarnation` ni `attempt`, sin estadísticas y sin historia de operaciones.
 
 ---
 
@@ -1145,6 +1443,8 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_BUFFER_SECONDS` | 16 | Audio pedido o recibido por delante del punto de reproducción. |
 | `DTN_PREROLL_SECONDS` | 4 | Audio recibido necesario para empezar a sonar. |
 | `DTN_HEDGE_DELAY_MS` | sin fijar | Si se fija, sustituye al retraso adaptativo; `0` pide siempre a dos réplicas. |
+| `DTN_HEDGE_MIN_MS` | 20 | Mínimo del retraso de duplicación adaptativo. Solo en la versión nativa. |
+| `DTN_RETRY_BUDGET` | 0,2 | Fracción máxima de reintentos y duplicaciones sobre las peticiones de un cliente en los últimos 10 s. Solo en la versión nativa. |
 | `DTN_TIMEOUT_MIN_MS` | 200 | Mínimo del plazo de sospecha. |
 | `DTN_TIMEOUT_MAX_MS` | 2000 | Máximo del plazo de sospecha. |
 | `DTN_MIN_WRITE_MBPS` | 10 | Caudal mínimo de escritura que se espera de un disco sano, en MB/s; da el plazo de cada escritura según el tamaño del objeto. |
@@ -1153,13 +1453,19 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_RETRY_FIRST_MS` | 100 | Primera espera entre reintentos de un fragmento que ninguna réplica sirvió; se duplica en cada reintento. |
 | `DTN_RETRY_MAX_MS` | 2000 | Espera máxima entre reintentos de un fragmento. |
 | `DTN_RESUME_SECONDS` | 0,5 | Audio decodificado necesario para salir de un corte. |
-| `DTN_DATA_DIR` | `./data` | Directorio donde cada almacén tiene su subdirectorio. |
+| `DTN_DATA_DIR` | `./data` | Directorio de datos. En el prototipo, cada almacén tiene en él su subdirectorio; en la versión nativa, es la carpeta del almacén en su nodo. |
 | `DTN_FFMPEG` / `DTN_FFPROBE` | `ffmpeg` / `ffprobe` | Programas usados para recodificar, analizar y decodificar el audio. |
-| `DTN_RAY_NAMESPACE` | `dtn` | Espacio de nombres de Ray donde viven los almacenes y el agente; todos los procesos de un mismo sistema usan el mismo. |
+| `DTN_RAY_NAMESPACE` | `dtn` | Espacio de nombres de Ray donde viven los almacenes y el agente; todos los procesos de un mismo sistema usan el mismo. Solo en el prototipo. |
+| `DTN_MEMBERS_FILE` | `members.json` | Archivo de miembros: nombre lógico y dirección de cada almacén. Solo en la versión nativa. |
+| `DTN_STORE_NAME` | — | Nombre lógico del almacén que ejecuta este proceso. Solo en la versión nativa. |
+| `DTN_TLS_CA` / `DTN_TLS_CERT` / `DTN_TLS_KEY` | — | Certificado de la autoridad, y certificado y clave propios del proceso. Solo en la versión nativa. |
 | `DTN_STORE_CONCURRENCY` | 8 | Peticiones simultáneas por almacén. |
+| `DTN_BACKGROUND_CONCURRENCY` | 2 | Peticiones simultáneas de trabajo de fondo por almacén (reparación, limpieza, integridad). Solo en la versión nativa. |
 | `DTN_UPLOAD_PARALLELISM` | 8 | Escrituras simultáneas durante una subida. |
-| `DTN_REPAIR_INTERVAL_SECONDS` | 30 | Periodo del agente de reparación. |
+| `DTN_REPAIR_INTERVAL_SECONDS` | 30 | Periodo de la reparación. |
+| `DTN_PROBE_INTERVAL_SECONDS` | 5 | Periodo de los sondeos entre almacenes. Solo en la versión nativa. |
 | `DTN_STORE_LOST_SECONDS` | 60 | Tiempo sin responder tras el cual un almacén se da por perdido y se reponen sus objetos. |
+| `DTN_RESTART_FIRST_MS` / `DTN_RESTART_MAX_MS` | 100 / 10000 | Espera mínima y máxima del supervisor antes de relanzar el almacén. Solo en la versión nativa. |
 | `DTN_SCRUB_INTERVAL_SECONDS` | 3600 | Periodo de la comprobación de integridad en segundo plano. |
 | `DTN_GC_GRACE_SECONDS` | 86400 | Antigüedad mínima de un objeto sin uso para borrarlo. |
 | `DTN_UPLOAD_TIMEOUT_SECONDS` | 600 | Plazo total de una subida. |
@@ -1168,6 +1474,7 @@ La limpieza decide qué objetos no usa nadie y los borra (ver «Qué se hace con
 | `DTN_MAX_UPLOAD_SECONDS` | 1200 | Duración máxima del audio de una subida. |
 | `DTN_MAX_UPLOAD_BYTES` | 209715200 | Tamaño máximo del archivo subido (200 MB). |
 | `DTN_LOG_FILE` | `logs/dtn.log` | Archivo donde las órdenes `dtn` y el panel añaden su registro (ver «Cómo se usa el sistema desde fuera»). |
+| `DTN_HISTORY_FILE` | `logs/history.jsonl` | Archivo donde el cliente añade la historia de sus operaciones (ver «Cómo se observa el sistema»). Solo en la versión nativa. |
 | `DTN_PANEL_PORT` | 8410 | Puerto del panel web. La dirección no se configura: siempre `127.0.0.1` (ver «Cómo se usa el sistema desde un navegador»). |
 
 Todos se leen en un solo sitio y con la misma regla: una variable sin definir o vacía conserva su valor por defecto, y cualquier otro valor debe tener el formato correcto y pasar la validación antes de que el proceso haga nada. Cada componente recibe solo los parámetros que usa.
@@ -1178,4 +1485,5 @@ Los valores por defecto son un punto de partida y se ajustarán con mediciones.
 
 ## Cuestiones abiertas
 
-- **Una máquina o varios nodos.** Lo que se promete ante almacenes inaccesibles ya está fijado (ver «Modelo de fallos»); queda decidir cómo se prueba. Con todos los almacenes en una máquina se prueban caídas de proceso, almacenes que no responden (congelados con `SIGSTOP`) y copias dañadas en disco, pero no fallos de red reales. Repartirlos en varios nodos acercaría las caídas a fallos independientes y permitiría inyectar fallos de red reales (nodo lento, pérdida de paquetes), a cambio de una puesta en marcha más compleja.
+- **Valores por medir en varios nodos.** El plazo de escritura según el tamaño (`DTN_MIN_WRITE_MBPS`) se midió con el disco, no con la red de por medio; `DTN_STORE_LOST_SECONDS`, `DTN_HEDGE_MIN_MS` y `DTN_RETRY_BUDGET` son valores de partida. Se fijan con mediciones en el despliegue por nodos.
+- **Usar el sistema desde un navegador remoto.** Exigiría pasarelas sin estado, al menos tres, y reproducir en el navegador (ver «Qué interfaz se ofrece»). No forma parte del diseño actual.
