@@ -6,7 +6,7 @@
 //	dtn withdraw TRACK_ID --reason REASON [--only-track]
 //	dtn play TRACK_ID [--headless]
 //
-// Its exit code tells how the operation ended: 0 success, 2 Invalid,
+// Its exit code (play also exits with 130 when stopped with Ctrl-C) tells how the operation ended: 0 success, 2 Invalid,
 // 3 NotFound, 4 Unavailable (an uncertain outcome in upload and withdraw),
 // 5 Conflict, 6 Forbidden, and 1 anything else, such as a configuration
 // error. Every command accepts --json and -v. The configuration is the DTN_*
@@ -35,10 +35,13 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 )
 
 const (
+	exitInterrupted = 130
+
 	exitOK    = 0
 	exitOther = 1
 	exitUsage = 2 // a malformed command is a malformed request
@@ -59,7 +62,7 @@ const usage = `usage: dtn [--json] [-v] COMMAND
   list                                           every visible track
   withdraw TRACK_ID --reason REASON              withdraw a recording for good
            [--only-track]                        only this track, to correct its metadata
-  play TRACK_ID [--headless]                     play a track (not available yet)
+  play TRACK_ID [--headless]                     play a track
 
   --json   machine-readable output
   -v       also show the log on standard error
@@ -174,7 +177,10 @@ func run(ctx context.Context, argv []string, lookup config.Lookup, out, errOut i
 	log := logs.New(logOut).With("node", "client", "pid", os.Getpid())
 	log.Info("command", "command", cmd.name, "config", cfg.Values())
 	code := exitOK
-	if err := execute(ctx, cmd, cfg, log, out, errOut); err != nil {
+	var ended exitCode
+	if err := execute(ctx, cmd, cfg, log, out, errOut); errors.As(err, &ended) {
+		code = int(ended)
+	} else if err != nil {
 		code = report(err, cmd, errOut)
 	}
 	log.Info("command done", "command", cmd.name, "exit", code)
@@ -197,8 +203,8 @@ func appendTo(path string, errOut io.Writer) (io.Writer, func()) {
 }
 
 func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logger, out, errOut io.Writer) error {
-	if cmd.name == "play" {
-		return dtnerr.NotImplemented("play is not available yet")
+	if cmd.name == "play" && !cmd.headless {
+		return dtnerr.Unavailable("this build has no audio output: use --headless")
 	}
 	if cfg.TLS.CA != "" {
 		// Sending without the protection that was asked for would be worse
@@ -227,6 +233,8 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 	c := client.New(stores, cfg, log, client.NewHistory(historyOut))
 
 	switch cmd.name {
+	case "play":
+		return play(ctx, c, cmd, out, errOut)
 	case "upload":
 		id, err := c.Upload(ctx, cmd.args[0], objects.Metadata{Title: cmd.title, Artist: cmd.artist, License: cmd.license})
 		if err != nil {
@@ -254,6 +262,52 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 		}
 	}
 	return nil
+}
+
+// exitCode ends the command with a code whose cause was already printed.
+type exitCode int
+
+func (e exitCode) Error() string { return fmt.Sprintf("exit %d", int(e)) }
+
+// play prints one line per event while the track plays, then the summary.
+func play(ctx context.Context, c *client.Client, cmd command, out, errOut io.Writer) error {
+	session, err := c.OpenPlayback(ctx, cmd.args[0], &playback.Headless{})
+	if err != nil {
+		return err
+	}
+	session.Subscribe(func(e playback.Event) {
+		if cmd.json {
+			printJSON(out, e)
+		} else {
+			fmt.Fprintln(out, e)
+		}
+	})
+	session.Start()
+	select {
+	case <-ctx.Done():
+		session.Stop()
+	case <-session.Done():
+	}
+	s := session.Wait()
+	if cmd.json {
+		printJSON(out, map[string]any{"summary": s})
+	} else {
+		fmt.Fprintf(out, "%s: %d/%d segments, %d stalls (%.3f s), %d source switches, by store %v [op %s]\n",
+			s.Outcome, s.SegmentsDelivered, s.SegmentsTotal, s.Stalls, s.StallSeconds, s.SourceSwitches, s.SegmentsByStore, s.OpID)
+	}
+	switch s.Outcome {
+	case "finished":
+		return nil
+	case "stopped":
+		return exitCode(exitInterrupted)
+	}
+	if !cmd.json {
+		fmt.Fprintf(errOut, "error: %s: %s [op %s]\n", s.Error, s.Message, s.OpID)
+	}
+	if code, ok := exitCodes[dtnerr.Class(s.Error)]; ok {
+		return exitCode(code)
+	}
+	return exitCode(exitOther)
 }
 
 func printJSON(w io.Writer, v any) error {
