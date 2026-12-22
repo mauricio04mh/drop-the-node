@@ -732,7 +732,7 @@ Elegir siempre la primera del orden tiene además un coste de carga: todas las l
 
 1. Las candidatas son los N primeros almacenes no sospechosos del orden de colocación. Se pide el fragmento a la que tiene menos peticiones en curso de este cliente; a igualdad, a la primera del orden.
 2. Si no responde tras un retraso **d**, se pide también a la siguiente candidata, con la misma regla.
-3. Se usa la primera respuesta válida y se cancela la otra petición. Cancelar no deshace nada, y no hace falta: leer no tiene efectos.
+3. Se usa la primera respuesta válida. En la versión nativa, la otra petición no se cancela en el acto: se la deja hasta que venza su plazo de sospecha, y si no ha respondido, el almacén pasa a sospechoso y entonces se cancela. Cancelándola enseguida, un almacén colgado no llegaría a ser sospechoso mientras la duplicación ganara antes de su plazo: se le seguiría preguntando y gastando presupuesto. Mientras está pendiente cuenta como petición en curso, así que las lecturas siguientes prefieren otra réplica. El coste es que una réplica lenta pero viva termina de enviar un fragmento que ya no se necesita. El prototipo la cancela en el acto. En ningún caso hay nada que deshacer: leer no tiene efectos.
 4. **d** se calcula a partir de la latencia observada (ver «Cómo se detecta que un almacén falla»), con un mínimo de `DTN_HEDGE_MIN_MS`. Sin el mínimo, al arrancar una reproducción, cuando todavía no hay estimación y llegan muchas peticiones a la vez, se duplica de más; E1 y E2 lo midieron, y la duplicación crecía con el número de clientes. Fijar `DTN_HEDGE_DELAY_MS=0` equivale a pedir siempre a dos réplicas.
 5. Si fallan las candidatas, se sigue bajando por el orden (ver «Qué hace el reproductor cuando una lectura falla»).
 
