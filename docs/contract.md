@@ -339,7 +339,7 @@ dtn withdraw TRACK_ID --reason MOTIVO [--only-track]
 | 0 | Éxito. En `search` y `list`, también si el resultado está incompleto, que se indica en la salida. |
 | 2 | `Invalid` |
 | 3 | `NotFound` |
-| 4 | `Unavailable` (en `upload` y `withdraw`, resultado incierto). También cuando no hay almacenes en marcha a los que conectarse: entonces no se intentó nada. |
+| 4 | `Unavailable` (en `upload` y `withdraw`, resultado incierto). También cuando no hay almacenes en marcha a los que conectarse: entonces no se intentó nada. En la versión nativa, `search` y `list` nunca terminan así: responden un resultado vacío e incompleto (§ 3.2). |
 | 5 | `Conflict` |
 | 6 | `Forbidden` |
 | 1 | Cualquier otro final: un error de configuración (por ejemplo, un S o un N distintos de los de los almacenes, o un certificado que falta o no es válido), una operación que todavía no existe o un error del propio programa. |

@@ -595,6 +595,8 @@ Repetir una subida con resultado incierto es seguro porque produce los mismos id
 
 - Se comprobó codificando dos veces el mismo audio con `ffmpeg` 6.1.1 (Opus a 128 kbit/s, segmentos fMP4 de 2 s): el segmento inicial, los 7 segmentos y la lista de reproducción coinciden byte a byte.
 - Otra versión de `ffmpeg` o del codificador Opus puede producir otros bytes. La versión forma parte de la configuración y se registra al arrancar (principio P6).
+- En la versión nativa, la subida trabaja sobre una copia privada del archivo. Se lee varias veces, para recodificarlo y para enviarlo a cada réplica, y si alguien lo cambiara entre medias, los segmentos y el original serían de grabaciones distintas.
+- Una prueba sube el mismo archivo con el cliente de cada implementación y comprueba que el identificador es el mismo.
 
 | Tipo | Declaración |
 |---|---|
@@ -1023,13 +1025,14 @@ Un almacén atiende como mucho `DTN_STORE_CONCURRENCY` peticiones a la vez. Hay 
 
 **Presupuesto de reintentos.** Rechazar en el acto evita colas, pero si cada rechazo o cada fallo se convierte en otro intento, los reintentos de muchos clientes pueden mantener saturado a un almacén que ya se recuperaba (amplificación). Por eso, además de la espera exponencial con variación aleatoria:
 
-- cada cliente lleva un presupuesto: los reintentos y las peticiones duplicadas no pueden superar `DTN_RETRY_BUDGET` (una fracción, por defecto 0,2) de sus peticiones de los últimos 10 s. Agotado el presupuesto, el cliente no duplica y espera al siguiente reintento programado en vez de adelantarlo;
+- cada cliente lleva un presupuesto: los reintentos y las peticiones duplicadas no pueden superar `DTN_RETRY_BUDGET` (una fracción, por defecto 0,2) de sus peticiones de los últimos 10 s. Agotado el presupuesto, el cliente no duplica: si la réplica pedida falla, pasa a la siguiente tras una espera exponencial en vez de en el acto, y si no responde, cuando vence su plazo de sospecha. Nunca deja de probar las demás réplicas por falta de presupuesto, porque entonces una sola caída podría dar `Unavailable`;
+- hay un mínimo de 10 reintentos o duplicaciones cada 10 s, sea cual sea el tráfico. Sin él, un cliente que hace una sola petición nunca podría duplicarla, y no es ese el que mantiene saturado a un almacén;
 - cada evento del registro dice si es una operación lógica o un intento, para medir la amplificación: intentos enviados entre operaciones lógicas.
 
 | Tipo | Declaración |
 |---|---|
 | Corrección | Un almacén nunca tiene más de `DTN_STORE_CONCURRENCY` peticiones en curso, ni más de `DTN_BACKGROUND_CONCURRENCY` de trabajo de fondo. |
-| Objetivo | Los intentos de un cliente no superan sus operaciones lógicas en más de la fracción `DTN_RETRY_BUDGET`, salvo los reintentos programados de un fragmento que ninguna réplica sirvió. |
+| Objetivo | Los intentos de un cliente no superan sus primeras peticiones en más de la fracción `DTN_RETRY_BUDGET` más el mínimo, salvo los reintentos ya espaciados: los que esperan a un almacén saturado y los que sustituyen a una réplica que falló. |
 
 **En el prototipo** no hay presupuesto de reintentos.
 
@@ -1091,6 +1094,8 @@ Reproducir y retirar empiezan buscando el manifiesto de una pista. Si ningún al
 
 **`NotFound` solo si no respondieron menos de N almacenes. En otro caso, `Unavailable`.** Una pista retirada también da `NotFound`, indicando el motivo.
 
+En la versión nativa, un almacén que superó su plazo de sospecha cuenta como no respondido sin esperar al plazo de la operación: si los demás bastan para afirmar que el objeto no existe, la respuesta sale en ese momento. Si no bastan, se le sigue esperando. Así, un solo almacén colgado no convierte un `NotFound` en un `Unavailable` tardío.
+
 | Tipo | Declaración |
 |---|---|
 | Corrección | Con como mucho 2 almacenes caídos, nunca se responde `NotFound` para una pista confirmada y no retirada. |
@@ -1126,9 +1131,9 @@ Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es inc
 
 **Registro.** Cada orden añade al archivo `DTN_LOG_FILE` (por defecto `logs/dtn.log`) su configuración al arrancar y cada operación con su `op_id`, que también registran los almacenes. Así se puede seguir una operación por los registros de todos los procesos (principios P6 y P7), y la salida normal queda limpia para los guiones. Con `-v`, el registro sale además por la salida de errores. El panel web escribe en el mismo archivo. Se descartaron tres alternativas: registrar siempre por la terminal, que mezcla el registro con el resultado de cada orden; registrar solo con `-v`, que incumple «la evidencia se produce por defecto» (P7); y el archivo sin `-v`, que obliga a abrir otro terminal para verlo mientras se trabaja. Si el archivo no se puede escribir, la orden avisa y sigue: perder el registro no debe impedir la operación.
 
-**Conexión con los almacenes.** Cada orden se conecta a los almacenes del archivo de miembros, presentando el certificado del cliente (ver «Quién puede hacer qué»), y comprueba con el saludo que son quienes dicen ser y que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen»). En el prototipo se conecta a los almacenes que están en marcha en la máquina, en el espacio de nombres `DTN_RAY_NAMESPACE`. Dos casos se distinguen a propósito:
+**Conexión con los almacenes.** Cada orden se conecta a los almacenes del archivo de miembros, presentando el certificado del cliente (ver «Quién puede hacer qué»), y comprueba con el saludo que son quienes dicen ser y que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen»). En el prototipo se conecta a los almacenes que están en marcha en la máquina, en el espacio de nombres `DTN_RAY_NAMESPACE`. En la versión nativa, en cuanto responde el primero, los demás tienen `DTN_TIMEOUT_MIN_MS` para hacerlo: un almacén colgado no debe retrasar todas las órdenes. Los que no respondan empiezan como sospechosos, y no comprobarlos es seguro porque cada petición lleva los mismos datos y el almacén los vuelve a comprobar. Dos casos se distinguen a propósito:
 
-- **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto.
+- **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto. En la versión nativa, `search` y `list` son la excepción: que no haya almacenes en marcha y que ninguno sea alcanzable se ven igual desde el cliente, y una búsqueda nunca falla por falta de almacenes, así que responden una lista vacía e incompleta.
 - **Error de configuración** (un valor mal escrito, un S o un N distintos de los de los almacenes, o un certificado que falta o no es válido): código 1, con la variable que falla. No es un resultado del contrato: reintentar no lo arregla, y un guion no debe confundirlo con `Unavailable`.
 
 **Eventos de una reproducción:** `started` (con el tiempo hasta empezar a sonar), `segment_received` (qué almacén entregó cada segmento y cuánto tardó), `source_switch` (almacén abandonado, almacén nuevo y motivo), `stall_start` y `stall_end` (un corte y su duración), `paused` y `resumed`, `finished`, `failed` y `stopped`. El resumen final da el número de cortes, su duración total, el número de cambios de fuente y los segmentos obtenidos de cada almacén. Son los datos que necesitan los experimentos.
