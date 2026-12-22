@@ -31,6 +31,8 @@ func (c *Cluster) Get(ctx context.Context, opID, id string) ([]byte, error) {
 // wins; if it fails, the next one is asked, down the whole placement order,
 // because a copy written while a store was down lives further along.
 //
+// The requests that lose are not cancelled at once: see linger.
+//
 // The timeouts do not depend on the size, which the reader does not know: they
 // suit manifests and segments, the only objects a client reads. A large one
 // arrives too, but makes healthy stores suspect meanwhile.
@@ -41,8 +43,19 @@ func (c *Cluster) GetTraced(ctx context.Context, opID, id string) ([]byte, ReadT
 	if err := ids.Require(id); err != nil {
 		return nil, ReadTrace{}, dtnerr.Invalid("not a SHA-256 identifier: %q", id).WithOp(opID)
 	}
-	ctx, cancel := context.WithCancel(ctx) // on return, the losers are cancelled
-	defer cancel()
+	// The requests have their own context, with the same deadline, so that one
+	// that lost can outlive this call. It is cancelled on every other way out.
+	reqs, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	if deadline, ok := ctx.Deadline(); ok {
+		cancel()
+		reqs, cancel = context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	}
+	handedOff := false
+	defer func() {
+		if !handedOff {
+			cancel()
+		}
+	}()
 	order := placement.Order(id, c.names)
 	untried, healthy := c.detector.Prefer(order)
 	window := min(c.replicas, healthy) // how many of untried are candidates for load balancing
@@ -69,7 +82,7 @@ func (c *Cluster) GetTraced(ctx context.Context, opID, id string) ([]byte, ReadT
 			c.budget.spent()
 		}
 		pending[name] = time.Now()
-		go run(ctx, c, name, rpc.Call{OpID: opID, Attempt: attempt}, "get", results,
+		go run(reqs, c, name, rpc.Call{OpID: opID, Attempt: attempt}, "get", results,
 			func(ctx context.Context, conn *rpc.Conn, call rpc.Call) ([]byte, error) {
 				return conn.Get(ctx, call, id)
 			})
@@ -159,6 +172,13 @@ func (c *Cluster) GetTraced(ctx context.Context, opID, id string) ([]byte, ReadT
 				} else if trace.Reason == "" {
 					trace.Reason = "hedged"
 				}
+				if len(pending) > 0 {
+					handedOff = true
+					c.wg.Go(func() {
+						defer cancel()
+						c.linger(reqs, opID, id, pending, results)
+					})
+				}
 				return a.value, trace, nil
 			}
 			if ctx.Err() != nil {
@@ -188,6 +208,45 @@ func (c *Cluster) GetTraced(ctx context.Context, opID, id string) ([]byte, ReadT
 			advance, hedging = time.Now(), false
 			if !c.budget.allows() {
 				advance = advance.Add(backoff(attempt))
+			}
+		}
+	}
+}
+
+// linger waits for the requests a read no longer needs, each until its
+// timeout. Cancelling them at once would mean that a hung store is never
+// suspected while the hedge keeps winning before its timeout runs out. While
+// they are out they count as requests in flight, so the next reads prefer
+// other replicas. If the operation runs out of time first, nobody is blamed.
+func (c *Cluster) linger(reqs context.Context, opID, id string, pending map[string]time.Time, results <-chan answer[[]byte]) {
+	for len(pending) > 0 {
+		now := time.Now()
+		var wake alarm
+		for name, since := range pending {
+			if limit := since.Add(c.detector.Timeout(name)); !limit.After(now) {
+				c.suspect(name, "timeout", opID, id)
+				delete(pending, name)
+			} else {
+				wake.add(limit)
+			}
+		}
+		if len(pending) == 0 {
+			return
+		}
+		select {
+		case <-c.closing:
+			return
+		case <-reqs.Done():
+			return
+		case <-wake.channel():
+		case a := <-results:
+			delete(pending, a.store)
+			switch {
+			case a.err == nil, dtnerr.ClassOf(a.err) == dtnerr.ClassNotFound:
+				c.detector.Observe(a.store, a.took)
+			case dtnerr.IsSaturated(a.err), reqs.Err() != nil:
+			default:
+				c.suspect(a.store, a.err.Error(), opID, id)
 			}
 		}
 	}
