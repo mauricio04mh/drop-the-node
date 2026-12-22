@@ -59,6 +59,7 @@ Cada principio tiene tres partes:
 | `Corrupt` | Los bytes no coinciden con su hash | Descartar esa copia y pedir otra |
 | `Invalid` | La petición está mal formada | No reintentar: fallará siempre igual |
 | `Conflict` | Contradice el estado actual | Revisar el estado antes de reintentar |
+| `Forbidden` | Quien pide no tiene permiso para esta operación | No reintentar con la misma identidad |
 | `NotImplemented` | La operación aún no existe | No reintentar |
 
 **Por qué.** Si todo fuera simplemente "error", el cliente no podría decidir entre reintentar, cambiar de nodo o rendirse, y esas decisiones son la base de la tolerancia a fallos.
@@ -95,7 +96,7 @@ Cada principio tiene tres partes:
 
 **Por qué.** Es una regla del curso. El prototipo sirve para entender qué hace un middleware por nosotros; la versión nativa debe construir explícitamente esos mecanismos, que son justamente lo que se evalúa.
 
-**Cómo se comprueba.** El código de la versión nativa no importa Ray ni tiene dependencias externas, salvo las aprobadas previamente por los profesores.
+**Cómo se comprueba.** El código de la versión nativa no importa Ray. Sus únicas dependencias externas son las que no toman decisiones distribuidas: gRPC y Protocol Buffers para comunicar y serializar, usados con una conexión explícita por almacén y sin reintentos ni balanceo automáticos, y el enlace a PortAudio para el sonido. Cualquier otra se pregunta antes.
 
 ## P10 · Cada garantía se declara como corrección o como objetivo
 
