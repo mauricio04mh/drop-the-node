@@ -17,8 +17,7 @@ lint:
 vectors:
 	cd .. && python3 -I native/tools/gen_vectors.py prototype native/testdata/prototype_vectors.json
 
-# Go code from proto/; needs protoc, protoc-gen-go and protoc-gen-go-grpc.
+# Go code from proto/, with every tool pinned; nothing to install but Go.
 proto:
-	protoc --go_out=. --go_opt=module=github.com/mauricio04mh/drop-the-node/native \
-		--go-grpc_out=. --go-grpc_opt=module=github.com/mauricio04mh/drop-the-node/native \
-		proto/dtn/v1/*.proto
+	go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint
+	go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate

@@ -18,10 +18,15 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -55,7 +60,9 @@ type Config struct {
 	Replicas      int // N, likewise
 	MaxInFlight   int // all requests at once
 	MaxBackground int // background requests at once, within MaxInFlight
-	Logger        *slog.Logger
+	// MaxObjectBytes is the largest object accepted; 0 means no limit.
+	MaxObjectBytes int64
+	Logger         *slog.Logger
 	// Now is the clock for object ages. It must carry Go's monotonic reading
 	// (time.Now does), so ages never jump when the system time is corrected.
 	Now func() time.Time
@@ -293,7 +300,17 @@ func (s *Store) admit(p Priority, call, opID string) (func(), error) {
 	}, nil
 }
 
-// run wraps every call with admission and one log line with its outcome (P7).
+type logAttrsKey struct{}
+
+// WithLogAttrs returns a context whose requests are logged with these extra
+// key-value pairs, for what the network layer knows and the store does not.
+func WithLogAttrs(ctx context.Context, attrs ...any) context.Context {
+	return context.WithValue(ctx, logAttrsKey{}, attrs)
+}
+
+// run wraps every call with admission and two log lines, on arrival and with
+// its outcome (P7): an arrival without an answer is a request the process
+// died with.
 func (s *Store) run(ctx context.Context, p Priority, call, opID, id string, f func() error) error {
 	release, err := s.admit(p, call, opID)
 	if err != nil {
@@ -303,6 +320,12 @@ func (s *Store) run(ctx context.Context, p Priority, call, opID, id string, f fu
 	if err := ctx.Err(); err != nil {
 		return dtnerr.Unavailable("%s: %v", call, err).WithOp(opID)
 	}
+	log := s.log.With("op_id", opID, "call", call, "id", id, "priority", p.String())
+	if attrs, ok := ctx.Value(logAttrsKey{}).([]any); ok {
+		log = log.With(attrs...)
+	}
+	started := time.Now()
+	log.Info("request")
 	err = f()
 	result := "ok"
 	var de *dtnerr.Error
@@ -314,7 +337,7 @@ func (s *Store) run(ctx context.Context, p Priority, call, opID, id string, f fu
 		result = "error"
 		err = dtnerr.Unavailable("%s: %v", call, err).WithOp(opID)
 	}
-	s.log.Info("request", "op_id", opID, "call", call, "id", id, "priority", p.String(), "result", result)
+	log.Info("response", "result", result, "ms", float64(time.Since(started).Microseconds())/1000)
 	return err
 }
 
@@ -339,24 +362,46 @@ const (
 // Put stores data under id. Writing an object that exists is idempotent and
 // renews its age.
 func (s *Store) Put(ctx context.Context, p Priority, opID, id string, data []byte) (Stored, error) {
+	return s.PutFrom(ctx, p, opID, id, bytes.NewReader(data))
+}
+
+// PutFrom is Put for an object that arrives in parts. It goes to a temporary
+// file as it arrives and gets its name only if its hash is id, so an object of
+// any size takes little memory. If the store already has a valid copy, it
+// returns without reading src.
+func (s *Store) PutFrom(ctx context.Context, p Priority, opID, id string, src io.Reader) (Stored, error) {
 	var stored Stored
 	err := s.run(ctx, p, "put", opID, id, func() error {
 		if err := ids.Require(id); err != nil {
 			return err
 		}
-		if ids.Of(data) != id {
-			return dtnerr.Invalid("data does not match its id")
-		}
 		if s.renewIfValid(id) {
 			stored = StoredExisting
 			return nil
 		}
-		if err := writeAtomically(s.tmpDir, s.objectsDir, id, data); err != nil {
+		in := &incoming{src: src, hash: sha256.New(), max: s.cfg.MaxObjectBytes}
+		if err := writeAtomically(s.tmpDir, s.objectsDir, id, in, func() error {
+			if in.hex() != id {
+				return dtnerr.Invalid("data does not match its id")
+			}
+			return nil
+		}); err != nil {
+			var de *dtnerr.Error
+			switch {
+			case errors.As(err, &de):
+				return de
+			case in.err != nil:
+				return dtnerr.Unavailable("the object did not arrive whole: %v", in.err)
+			}
 			return dtnerr.Unavailable("disk error: %v", err)
 		}
-		decoded := objects.DecodeObject(data) // outside the lock: parsing may be slow
+		// Outside the lock: parsing may be slow.
+		var decoded objects.Decoded
+		if data, indexed, err := s.readIfIndexed(id); err == nil && indexed {
+			decoded = objects.DecodeObject(data)
+		}
 		s.mu.Lock()
-		s.entries[id] = &entry{size: int64(len(data)), written: s.cfg.Now()}
+		s.entries[id] = &entry{size: in.n, written: s.cfg.Now()}
 		s.index(id, decoded)
 		s.mu.Unlock()
 		stored = StoredNew
@@ -365,11 +410,49 @@ func (s *Store) Put(ctx context.Context, p Priority, opID, id string, data []byt
 	return stored, err
 }
 
+// incoming hashes and counts an object as it is read, and remembers whether
+// the reading failed, to tell a broken connection from a broken disk.
+type incoming struct {
+	src  io.Reader
+	hash hash.Hash
+	max  int64
+	n    int64
+	err  error
+}
+
+func (r *incoming) Read(b []byte) (int, error) {
+	n, err := r.src.Read(b)
+	r.hash.Write(b[:n])
+	r.n += int64(n)
+	if r.max > 0 && r.n > r.max {
+		return n, dtnerr.Invalid("object larger than %d bytes", r.max)
+	}
+	if err != nil && err != io.EOF {
+		r.err = err
+	}
+	return n, err
+}
+
+func (r *incoming) hex() string { return hex.EncodeToString(r.hash.Sum(nil)) }
+
+// ChunkBytes is the most GetTo writes at once.
+const ChunkBytes = 1 << 20
+
 // Get returns the object's bytes, checked against its id. A damaged copy is
 // quarantined and reported as Corrupt.
 func (s *Store) Get(ctx context.Context, p Priority, opID, id string) ([]byte, error) {
-	var data []byte
-	err := s.run(ctx, p, "get", opID, id, func() error {
+	var b bytes.Buffer
+	if err := s.GetTo(ctx, p, opID, id, &b); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// GetTo is Get for a reader that takes the object in parts. The whole copy is
+// checked before the first byte is written to w, and the request holds its
+// slot until the last one is, so slow readers count against the limit.
+func (s *Store) GetTo(ctx context.Context, p Priority, opID, id string, w io.Writer) error {
+	return s.run(ctx, p, "get", opID, id, func() error {
 		if err := ids.Require(id); err != nil {
 			return err
 		}
@@ -379,21 +462,38 @@ func (s *Store) Get(ctx context.Context, p Priority, opID, id string) ([]byte, e
 		if !known {
 			return dtnerr.NotFound("%s does not have %s", s.cfg.Name, id)
 		}
-		b, err := os.ReadFile(filepath.Join(s.objectsDir, id))
+		f, err := os.Open(filepath.Join(s.objectsDir, id))
 		if errors.Is(err, fs.ErrNotExist) {
 			return dtnerr.NotFound("%s does not have %s", s.cfg.Name, id)
 		}
 		if err != nil {
 			return dtnerr.Unavailable("disk error: %v", err)
 		}
-		if ids.Of(b) != id {
+		defer f.Close()
+		sum, size, err := hashOf(f)
+		if err != nil {
+			return dtnerr.Unavailable("disk error: %v", err)
+		}
+		if sum != id {
 			s.quarantine(id)
 			return dtnerr.Corrupt("%s holds a damaged copy of %s", s.cfg.Name, id)
 		}
-		data = b
+		if _, err := f.Seek(0, io.SeekStart); err != nil {
+			return dtnerr.Unavailable("disk error: %v", err)
+		}
+		// The struct hides File.WriteTo, which would ignore the buffer.
+		buf := make([]byte, max(1, min(size, ChunkBytes)))
+		if _, err := io.CopyBuffer(struct{ io.Writer }{w}, struct{ io.Reader }{f}, buf); err != nil {
+			return dtnerr.Unavailable("sending the object: %v", err)
+		}
 		return nil
 	})
-	return data, err
+}
+
+func hashOf(r io.Reader) (sum string, size int64, err error) {
+	h := sha256.New()
+	size, err = io.Copy(h, r)
+	return hex.EncodeToString(h.Sum(nil)), size, err
 }
 
 // Kind of a stored object, as the inventory reports it.
@@ -598,11 +698,16 @@ func (s *Store) Scrub(ctx context.Context) (damaged []string, ok bool) {
 		if ctx.Err() != nil {
 			break
 		}
-		data, err := os.ReadFile(filepath.Join(s.objectsDir, id))
+		f, err := os.Open(filepath.Join(s.objectsDir, id))
 		if err != nil {
 			continue // deleted meanwhile
 		}
-		if ids.Of(data) != id {
+		sum, _, err := hashOf(f)
+		f.Close()
+		if err != nil {
+			continue
+		}
+		if sum != id {
 			s.quarantine(id)
 			damaged = append(damaged, id)
 		}
@@ -623,11 +728,16 @@ func (s *Store) renewIfValid(id string) bool {
 	if !ok {
 		return false
 	}
-	data, err := os.ReadFile(filepath.Join(s.objectsDir, id))
+	f, err := os.Open(filepath.Join(s.objectsDir, id))
 	if err != nil {
 		return false
 	}
-	if ids.Of(data) != id {
+	defer f.Close()
+	sum, _, err := hashOf(f)
+	if err != nil {
+		return false
+	}
+	if sum != id {
 		s.quarantine(id)
 		return false
 	}
@@ -730,16 +840,20 @@ func (s *Store) quarantineFile(id string) {
 	}
 }
 
-// writeAtomically writes to a temporary file, forces it to disk, renames it
+// writeAtomically writes src to a temporary file, forces it to disk, renames it
 // into place and forces the directory. A crash at any point leaves either no
-// file or the complete one, never a partial file under the object's name.
-func writeAtomically(tmpDir, dir, name string, data []byte) error {
+// file or the complete one, never a partial file under the object's name. If
+// check is not nil it runs before the rename and can refuse the file.
+func writeAtomically(tmpDir, dir, name string, src io.Reader, check func() error) error {
 	f, err := os.CreateTemp(tmpDir, name[:min(16, len(name))]+".")
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
-	if _, err = f.Write(data); err == nil {
+	if _, err = io.Copy(f, src); err == nil && check != nil {
+		err = check()
+	}
+	if err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
@@ -756,7 +870,7 @@ func writeAtomically(tmpDir, dir, name string, data []byte) error {
 }
 
 func writeFileDurably(tmpDir, path string, data []byte) error {
-	return writeAtomically(tmpDir, filepath.Dir(path), filepath.Base(path), data)
+	return writeAtomically(tmpDir, filepath.Dir(path), filepath.Base(path), bytes.NewReader(data), nil)
 }
 
 func syncDir(dir string) error {

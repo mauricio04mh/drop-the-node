@@ -74,6 +74,7 @@ type Store struct {
 	StoreLost             time.Duration
 	ScrubInterval         time.Duration
 	GCGrace               time.Duration
+	MaxUploadBytes        int64 // no object is larger than the largest original
 	// The failure detector the store uses when it copies objects to others.
 	TimeoutMin, TimeoutMax time.Duration
 	MinWriteMBps           float64
@@ -151,6 +152,7 @@ func LoadStore(lookup Lookup) (Store, error) {
 		StoreLost:             r.seconds("DTN_STORE_LOST_SECONDS", 60),
 		ScrubInterval:         r.seconds("DTN_SCRUB_INTERVAL_SECONDS", 3600),
 		GCGrace:               r.seconds("DTN_GC_GRACE_SECONDS", 86400),
+		MaxUploadBytes:        int64(r.integer("DTN_MAX_UPLOAD_BYTES", 209_715_200)),
 		TimeoutMin:            r.millis("DTN_TIMEOUT_MIN_MS", 200),
 		TimeoutMax:            r.millis("DTN_TIMEOUT_MAX_MS", 2000),
 		MinWriteMBps:          r.float("DTN_MIN_WRITE_MBPS", 10),
@@ -186,6 +188,7 @@ func (c Store) validate() error {
 		"DTN_STORE_LOST_SECONDS":      c.StoreLost.Seconds(),
 		"DTN_SCRUB_INTERVAL_SECONDS":  c.ScrubInterval.Seconds(),
 		"DTN_GC_GRACE_SECONDS":        c.GCGrace.Seconds(),
+		"DTN_MAX_UPLOAD_BYTES":        float64(c.MaxUploadBytes),
 		"DTN_MIN_WRITE_MBPS":          c.MinWriteMBps,
 	})
 }

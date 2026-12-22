@@ -1,7 +1,9 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -465,4 +467,74 @@ func TestTrackOnlyTombstoneIsNotFoundByTheOriginal(t *testing.T) {
 	check(s)
 	s.Close()
 	check(open(t, dir, clock))
+}
+
+// failingReader delivers some bytes and then breaks, like a lost connection.
+type failingReader struct{ data []byte }
+
+func (r *failingReader) Read(b []byte) (int, error) {
+	if len(r.data) == 0 {
+		return 0, errors.New("connection lost")
+	}
+	n := copy(b, r.data)
+	r.data = r.data[n:]
+	return n, nil
+}
+
+func TestAnObjectThatDoesNotArriveWholeLeavesNothing(t *testing.T) {
+	s, dir, _ := newStore(t)
+	data := []byte("half an object")
+	_, err := s.PutFrom(ctx, Foreground, "op", ids.Of(data), &failingReader{data[:5]})
+	wantClass(t, err, dtnerr.ClassUnavailable)
+	_, err = s.Get(ctx, Foreground, "op", ids.Of(data))
+	wantClass(t, err, dtnerr.ClassNotFound)
+	if left, _ := os.ReadDir(filepath.Join(dir, "tmp")); len(left) != 0 {
+		t.Fatalf("temporary files left behind: %v", left)
+	}
+}
+
+func TestPutFromDoesNotReadAnObjectItAlreadyHas(t *testing.T) {
+	s, _, _ := newStore(t)
+	id := put(t, s, []byte("known"))
+	if stored, err := s.PutFrom(ctx, Foreground, "op", id, &failingReader{}); err != nil || stored != StoredExisting {
+		t.Fatalf("got %v, %v", stored, err)
+	}
+}
+
+func TestObjectsOverTheSizeLimitAreRefused(t *testing.T) {
+	cfg := config(t.TempDir(), &fakeClock{now: time.Unix(1000, 0)})
+	cfg.MaxObjectBytes = 10
+	s, err := Open(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	put(t, s, []byte("0123456789"))
+	big := []byte("0123456789a")
+	_, err = s.Put(ctx, Foreground, "op", ids.Of(big), big)
+	wantClass(t, err, dtnerr.ClassInvalid)
+}
+
+func TestGetToWritesLargeObjectsInChunks(t *testing.T) {
+	s, _, _ := newStore(t)
+	data := bytes.Repeat([]byte("0123456789abcdef"), (2*ChunkBytes+16)/16)
+	id := put(t, s, data)
+	var w chunks
+	if err := s.GetTo(ctx, Foreground, "op", id, &w); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.sizes) != 3 || w.sizes[0] != ChunkBytes || w.sizes[2] != 16 || !bytes.Equal(w.data, data) {
+		t.Fatalf("chunks of %v bytes", w.sizes)
+	}
+}
+
+type chunks struct {
+	sizes []int
+	data  []byte
+}
+
+func (c *chunks) Write(b []byte) (int, error) {
+	c.sizes = append(c.sizes, len(b))
+	c.data = append(c.data, b...)
+	return len(b), nil
 }
