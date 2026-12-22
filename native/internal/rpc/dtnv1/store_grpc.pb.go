@@ -35,6 +35,7 @@ const (
 	StoreService_Tombstones_FullMethodName    = "/dtn.v1.StoreService/Tombstones"
 	StoreService_DeleteIfOlder_FullMethodName = "/dtn.v1.StoreService/DeleteIfOlder"
 	StoreService_Ping_FullMethodName          = "/dtn.v1.StoreService/Ping"
+	StoreService_Stats_FullMethodName         = "/dtn.v1.StoreService/Stats"
 	StoreService_Inventory_FullMethodName     = "/dtn.v1.StoreService/Inventory"
 	StoreService_Search_FullMethodName        = "/dtn.v1.StoreService/Search"
 	StoreService_Survey_FullMethodName        = "/dtn.v1.StoreService/Survey"
@@ -54,6 +55,9 @@ type StoreServiceClient interface {
 	DeleteIfOlder(ctx context.Context, in *DeleteIfOlderRequest, opts ...grpc.CallOption) (*DeleteIfOlderResponse, error)
 	// Ping is answered whatever the caller expects, so that it can compare.
 	Ping(ctx context.Context, in *PingRequest, opts ...grpc.CallOption) (*PingResponse, error)
+	// Counters since the store started. Like Ping, it is never refused as
+	// saturated.
+	Stats(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*StatsResponse, error)
 	// These three grow with the number of objects, so they are streamed in
 	// batches. The answer is one snapshot, and it is complete only if the stream
 	// ends without error.
@@ -132,6 +136,16 @@ func (c *storeServiceClient) Ping(ctx context.Context, in *PingRequest, opts ...
 	return out, nil
 }
 
+func (c *storeServiceClient) Stats(ctx context.Context, in *StatsRequest, opts ...grpc.CallOption) (*StatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StatsResponse)
+	err := c.cc.Invoke(ctx, StoreService_Stats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *storeServiceClient) Inventory(ctx context.Context, in *InventoryRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[InventoryResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	stream, err := c.cc.NewStream(ctx, &StoreService_ServiceDesc.Streams[2], StoreService_Inventory_FullMethodName, cOpts...)
@@ -203,6 +217,9 @@ type StoreServiceServer interface {
 	DeleteIfOlder(context.Context, *DeleteIfOlderRequest) (*DeleteIfOlderResponse, error)
 	// Ping is answered whatever the caller expects, so that it can compare.
 	Ping(context.Context, *PingRequest) (*PingResponse, error)
+	// Counters since the store started. Like Ping, it is never refused as
+	// saturated.
+	Stats(context.Context, *StatsRequest) (*StatsResponse, error)
 	// These three grow with the number of objects, so they are streamed in
 	// batches. The answer is one snapshot, and it is complete only if the stream
 	// ends without error.
@@ -233,6 +250,9 @@ func (UnimplementedStoreServiceServer) DeleteIfOlder(context.Context, *DeleteIfO
 }
 func (UnimplementedStoreServiceServer) Ping(context.Context, *PingRequest) (*PingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Ping not implemented")
+}
+func (UnimplementedStoreServiceServer) Stats(context.Context, *StatsRequest) (*StatsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method Stats not implemented")
 }
 func (UnimplementedStoreServiceServer) Inventory(*InventoryRequest, grpc.ServerStreamingServer[InventoryResponse]) error {
 	return status.Error(codes.Unimplemented, "method Inventory not implemented")
@@ -336,6 +356,24 @@ func _StoreService_Ping_Handler(srv interface{}, ctx context.Context, dec func(i
 	return interceptor(ctx, in, info, handler)
 }
 
+func _StoreService_Stats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StoreServiceServer).Stats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StoreService_Stats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StoreServiceServer).Stats(ctx, req.(*StatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _StoreService_Inventory_Handler(srv interface{}, stream grpc.ServerStream) error {
 	m := new(InventoryRequest)
 	if err := stream.RecvMsg(m); err != nil {
@@ -387,6 +425,10 @@ var StoreService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Ping",
 			Handler:    _StoreService_Ping_Handler,
+		},
+		{
+			MethodName: "Stats",
+			Handler:    _StoreService_Stats_Handler,
 		},
 	},
 	Streams: []grpc.StreamDesc{

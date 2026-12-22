@@ -77,6 +77,7 @@ type entry struct {
 type Store struct {
 	cfg         Config
 	incarnation uint64
+	started     time.Time
 	log         *slog.Logger
 	lockFile    *os.File
 
@@ -89,6 +90,9 @@ type Store struct {
 	manifests     map[string]objects.Manifest
 	tombstones    map[string]objects.Tombstone
 	tombstonesKey map[string]map[string]struct{} // track_id or original -> tombstone ids
+	rejected      [2]int64                       // by Priority
+	calls         map[string]*CallStats
+	repair        RepairStats
 }
 
 // Open locks the directory, checks S and N, increments the incarnation and
@@ -113,6 +117,8 @@ func Open(cfg Config) (*Store, error) {
 		manifests:     map[string]objects.Manifest{},
 		tombstones:    map[string]objects.Tombstone{},
 		tombstonesKey: map[string]map[string]struct{}{},
+		calls:         map[string]*CallStats{},
+		started:       time.Now(),
 	}
 	for _, d := range []string{s.objectsDir, s.quarantineDir, s.tmpDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -283,6 +289,7 @@ func (s *Store) admit(p Priority, call, opID string) (func(), error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.inFlight >= s.cfg.MaxInFlight || (p == Background && s.inBackground >= s.cfg.MaxBackground) {
+		s.rejected[p]++
 		s.log.Info("rejected", "op_id", opID, "call", call, "reason", "saturated")
 		return nil, dtnerr.Saturated("%s is saturated", s.cfg.Name).WithOp(opID)
 	}
@@ -337,7 +344,9 @@ func (s *Store) run(ctx context.Context, p Priority, call, opID, id string, f fu
 		result = "error"
 		err = dtnerr.Unavailable("%s: %v", call, err).WithOp(opID)
 	}
-	log.Info("response", "result", result, "ms", float64(time.Since(started).Microseconds())/1000)
+	took := time.Since(started)
+	s.record(call, result, took)
+	log.Info("response", "result", result, "ms", float64(took.Microseconds())/1000)
 	return err
 }
 

@@ -232,6 +232,38 @@ func (c *Conn) Handshake(ctx context.Context, call Call) (store.PingInfo, error)
 	return info, nil
 }
 
+// Stats asks the store how it is doing.
+func (c *Conn) Stats(ctx context.Context, call Call) (store.Stats, error) {
+	ctx, cancel, err := c.begin(ctx, call)
+	if err != nil {
+		return store.Stats{}, err
+	}
+	defer cancel()
+	r, err := c.api.Stats(ctx, &dtnv1.StatsRequest{})
+	if err != nil {
+		return store.Stats{}, c.fail(err, call)
+	}
+	rep := r.GetRepair()
+	st := store.Stats{
+		Store: r.Store, Incarnation: r.Incarnation, Uptime: time.Duration(r.UptimeMs) * time.Millisecond,
+		Objects: int(r.Objects), Bytes: r.Bytes, InFlight: int(r.InFlight), InBackground: int(r.InBackground),
+		RejectedForeground: r.RejectedForeground, RejectedBackground: r.RejectedBackground,
+		Calls: map[string]store.CallStats{},
+		Repair: store.RepairStats{
+			Rounds: rep.GetRounds(), Copied: rep.GetCopied(), CopiedBytes: rep.GetCopiedBytes(), Failed: rep.GetFailed(),
+			Unused: rep.GetUnused(), Extra: rep.GetExtra(), Pending: rep.GetPending(),
+		},
+	}
+	for name, x := range r.Calls {
+		one := store.CallStats{Results: x.GetResults()}
+		if copy(one.Latency[:], x.GetLatency()) != len(x.GetLatency()) {
+			return store.Stats{}, c.nonsense(call, "a latency histogram of another shape")
+		}
+		st.Calls[name] = one
+	}
+	return st, nil
+}
+
 // Inventory lists every object of the store.
 func (c *Conn) Inventory(ctx context.Context, call Call) ([]store.InventoryItem, error) {
 	ctx, cancel, err := c.begin(ctx, call)

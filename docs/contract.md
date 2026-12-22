@@ -442,6 +442,10 @@ Borra el objeto solo si su antigüedad supera `seconds`. La antigüedad es el ti
 
 Responde con su nombre lógico, un identificador de esta ejecución del proceso, que cambia en cada reinicio (principio P1: nunca identifica al almacén, solo a su ejecución), el número de objetos que guarda y los valores de S y N con que arrancó. No toca el disco. La usan el detector de fallos para readmitir almacenes sospechosos, el agente de reparación para notar que un almacén cayó o volvió (ver «Cómo se recupera la redundancia perdida»), los clientes al conectarse para comprobar que usan el mismo S y el mismo N (ver «Cómo sabe cada cliente qué almacenes existen») y los guiones de diagnóstico.
 
+#### `stats() → {store, incarnation, uptime, objects, bytes, in_flight, in_background, rejected, calls, repair}`
+
+Solo en la versión nativa. Responde cómo está el almacén desde que arrancó: peticiones en curso (en total y de fondo), rechazos por saturación, peticiones por tipo con sus resultados y su latencia, y lo que hizo la reparación. Como `ping`, no se rechaza por saturación. La usan los guiones de diagnóstico y los experimentos (ver «Cómo se observa el sistema»).
+
 ---
 
 ## 8. Correspondencia con `decisions.md`
