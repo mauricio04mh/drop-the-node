@@ -122,3 +122,43 @@ func TestDecodeRejectsWrongSums(t *testing.T) {
 		t.Fatal("a manifest whose duration is not the sum of its segments must not decode")
 	}
 }
+
+func TestTrackOnlyTombstone(t *testing.T) {
+	track, orig := ids.Of([]byte("track")), ids.Of([]byte("orig"))
+	want := Tombstone{TrackID: track, Reason: "título mal escrito"}
+	data := EncodeTombstone(want)
+	if s := `{"reason":"título mal escrito","scope":"track","track_id":"` + track + `","type":"tombstone","version":1}`; string(data) != s {
+		t.Fatalf("got %s\nwant %s", data, s)
+	}
+	if d := DecodeObject(data); d.Tombstone == nil || *d.Tombstone != want {
+		t.Fatalf("decoded %+v", d)
+	}
+	both := `{"original":"` + orig + `","reason":"r","scope":"track","track_id":"` + track + `","type":"tombstone","version":1}`
+	for _, bad := range []string{both, strings.Replace(string(data), `"track"`, `"recording"`, 1)} {
+		if d := DecodeObject([]byte(bad)); d.Tombstone != nil {
+			t.Errorf("decoded as a tombstone: %s", bad)
+		}
+	}
+}
+
+func TestTombstoneScopes(t *testing.T) {
+	const a, b, orig, other = "track-a", "track-b", "orig", "other-orig"
+	recording := Tombstone{TrackID: a, Original: orig}
+	only := Tombstone{TrackID: a}
+
+	if !recording.Withdraws(a, orig) || !recording.Withdraws(b, orig) || recording.Withdraws(b, other) {
+		t.Error("a recording tombstone withdraws every track with that original, and no other")
+	}
+	if !only.Withdraws(a, orig) || only.Withdraws(b, orig) || only.Withdraws(b, "") {
+		t.Error("a track-only tombstone withdraws its track and no other")
+	}
+	for _, c := range []struct {
+		t         Tombstone
+		onlyTrack bool
+		want      bool
+	}{{only, true, true}, {only, false, false}, {recording, true, true}, {recording, false, true}} {
+		if got := c.t.Covers(a, orig, c.onlyTrack); got != c.want {
+			t.Errorf("%+v covers a withdrawal with onlyTrack=%v: %v, want %v", c.t, c.onlyTrack, got, c.want)
+		}
+	}
+}

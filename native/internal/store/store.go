@@ -419,7 +419,8 @@ type TrackManifest struct {
 	Manifest objects.Manifest
 }
 
-// Tombstoned is what a search reports of each tombstone.
+// Tombstoned is what a search reports of each tombstone. Original is empty if
+// it withdraws only the track.
 type Tombstoned struct {
 	TrackID, Original string
 }
@@ -683,7 +684,7 @@ func (s *Store) index(id string, d objects.Decoded) {
 	case d.Tombstone != nil:
 		t := *d.Tombstone
 		s.tombstones[id] = t
-		for _, key := range []string{t.TrackID, t.Original} {
+		for _, key := range tombstoneKeys(t) {
 			if s.tombstonesKey[key] == nil {
 				s.tombstonesKey[key] = map[string]struct{}{}
 			}
@@ -692,13 +693,22 @@ func (s *Store) index(id string, d objects.Decoded) {
 	}
 }
 
+// tombstoneKeys are the ids a tombstone is found by. A track-only tombstone
+// is not found by its track's original: it says nothing about other tracks.
+func tombstoneKeys(t objects.Tombstone) []string {
+	if t.TrackOnly() {
+		return []string{t.TrackID}
+	}
+	return []string{t.TrackID, t.Original}
+}
+
 // forget drops an object from every index. The caller holds the lock.
 func (s *Store) forget(id string) {
 	delete(s.entries, id)
 	delete(s.manifests, id)
 	if t, ok := s.tombstones[id]; ok {
 		delete(s.tombstones, id)
-		for _, key := range []string{t.TrackID, t.Original} {
+		for _, key := range tombstoneKeys(t) {
 			delete(s.tombstonesKey[key], id)
 			if len(s.tombstonesKey[key]) == 0 {
 				delete(s.tombstonesKey, key)

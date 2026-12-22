@@ -51,10 +51,29 @@ type Manifest struct {
 	Segments               []Segment
 }
 
-// Tombstone withdraws a recording: the track TrackID and any track whose
-// original file is Original.
+// Tombstone withdraws a track, with one of two scopes. With Original set it
+// withdraws the recording: TrackID and any track with that original file. With
+// Original empty it withdraws only TrackID, to correct its metadata by
+// uploading the same audio again.
 type Tombstone struct {
 	TrackID, Original, Reason string
+}
+
+// TrackOnly reports whether t withdraws one track and not its recording.
+func (t Tombstone) TrackOnly() bool { return t.Original == "" }
+
+// Withdraws reports whether t withdraws the track trackID, whose original
+// file is original.
+func (t Tombstone) Withdraws(trackID, original string) bool {
+	return t.TrackID == trackID || (!t.TrackOnly() && t.Original == original)
+}
+
+// Covers reports whether, with t stored, withdrawing that track (or, unless
+// onlyTrack, its recording) again would change nothing. A track-only tombstone
+// never covers the recording, so whoever withdrew a track for its metadata can
+// still withdraw the recording for its license.
+func (t Tombstone) Covers(trackID, original string, onlyTrack bool) bool {
+	return t.Withdraws(trackID, original) && (onlyTrack || !t.TrackOnly())
 }
 
 // isSpace matches Python's str.isspace, which also counts the information
@@ -147,8 +166,21 @@ func EncodeManifest(m Manifest) []byte {
 	})
 }
 
+// scopeTrack marks a track-only tombstone. A recording tombstone has no scope
+// field, so its bytes are the prototype's, which only knows that kind.
+const scopeTrack = "track"
+
 // EncodeTombstone returns the canonical bytes of a tombstone.
 func EncodeTombstone(t Tombstone) []byte {
+	if t.TrackOnly() {
+		return canon.Encode(canon.Object{
+			"reason":   t.Reason,
+			"scope":    scopeTrack,
+			"track_id": t.TrackID,
+			"type":     "tombstone",
+			"version":  FormatVersion,
+		})
+	}
 	return canon.Encode(canon.Object{
 		"original": t.Original,
 		"reason":   t.Reason,
@@ -266,16 +298,19 @@ func decodeManifest(doc map[string]any) (Manifest, bool) {
 }
 
 func decodeTombstone(doc map[string]any) (Tombstone, bool) {
-	if !hasKeys(doc, "original", "reason", "track_id", "type", "version") {
-		return Tombstone{}, false
-	}
 	trackID, ok1 := id(doc["track_id"])
-	original, ok2 := id(doc["original"])
-	reason, ok3 := text(doc["reason"])
-	if !(ok1 && ok2 && ok3) {
+	reason, ok2 := text(doc["reason"])
+	if !ok1 || !ok2 {
 		return Tombstone{}, false
 	}
-	return Tombstone{TrackID: trackID, Original: original, Reason: reason}, true
+	switch {
+	case hasKeys(doc, "original", "reason", "track_id", "type", "version"):
+		original, ok := id(doc["original"])
+		return Tombstone{TrackID: trackID, Original: original, Reason: reason}, ok
+	case hasKeys(doc, "reason", "scope", "track_id", "type", "version"):
+		return Tombstone{TrackID: trackID, Reason: reason}, doc["scope"] == scopeTrack
+	}
+	return Tombstone{}, false
 }
 
 // ValidateQuery returns nil if query has at most MaxTextChars characters.
