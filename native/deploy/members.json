@@ -1,0 +1,7 @@
+{"stores": [
+  {"name": "store-1", "address": "10.77.0.11:7400"},
+  {"name": "store-2", "address": "10.77.0.12:7400"},
+  {"name": "store-3", "address": "10.77.0.13:7400"},
+  {"name": "store-4", "address": "10.77.0.14:7400"},
+  {"name": "store-5", "address": "10.77.0.15:7400"}
+]}
