@@ -6,6 +6,7 @@
 #   cluster.sh up            build and start every node, and wait until all answer
 #   cluster.sh status        ask every store who it is
 #   cluster.sh stats         ask every store how it is doing
+#   cluster.sh crash NODE    kill only the store; its supervisor starts it again
 #   cluster.sh kill NODE     stop a node dead, as if its machine lost power
 #   cluster.sh start NODE    start it again, with the disk it had
 #   cluster.sh logs [OP_ID]  logs of every node, or only the lines of one operation
@@ -119,6 +120,7 @@ case ${1:-} in
   build | up | status | stats | down | wipe) "$1" ;;
   logs) logs "${2:-}" ;;
   trace) [ -n "${2:-}" ] || { echo "trace needs an operation id" >&2; exit 2; }; trace "$2" ;;
+  crash) require_node "${2:-}"; docker exec "$(container "$2")" pkill -KILL -x /usr/local/bin/dtn-store ;;
   kill) require_node "${2:-}"; docker kill "$(container "$2")" >/dev/null ;;
   start) require_node "${2:-}"; docker start "$(container "$2")" >/dev/null ;;
   *) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p;}' "${BASH_SOURCE[0]}"; exit 2 ;;
