@@ -67,7 +67,10 @@ Cada fallo se puede provocar a voluntad (principio P8):
 | Almacén colgado | Congelar su proceso (`SIGSTOP`) y reanudarlo (`SIGCONT`) |
 | Red lenta o con pérdidas | `tc netem` en la interfaz del nodo: retraso, variación y pérdida |
 | Partición | Cortar el tráfico entre grupos de nodos y restablecerlo |
+| Respuesta perdida | Descartar todo lo que envía un nodo, que sigue recibiendo peticiones y haciéndolas |
 | Copia dañada | Cambiar un byte de un objeto en el disco del nodo |
+
+En la versión nativa, cada uno es una orden de `cluster.sh`, que lo anota con su hora en `logs/faults.jsonl`. Los fallos de red los aplica un contenedor auxiliar que entra en la red del nodo, así que los nodos no necesitan privilegios. En una partición, cada nodo descarta lo que llega de los otros grupos: nadie recibe un error, los mensajes simplemente no llegan.
 
 No se toleran comportamientos maliciosos (fallos bizantinos): los nodos autenticados se consideran honestos (ver «Quién puede hacer qué»). Los nodos son contenedores en una misma máquina física: comparten núcleo, disco y alimentación, así que un fallo de la máquina los afecta a todos a la vez (fallo correlacionado), y los nodos son dominios de fallo independientes solo para lo que se provoca dentro de ellos.
 
@@ -1343,7 +1346,10 @@ El **tiempo de reconciliación** se cuenta desde que se restablece la red hasta 
 | Corrección | Durante una partición, ninguna subida ni retirada se confirma en un lado con menos de N almacenes alcanzables. |
 | Corrección | Ningún lado entrega nunca datos distintos de los subidos. |
 | Límite | En un lado con menos de N almacenes, se puede reproducir una pista cuya retirada se confirmó en el otro lado, y la sesión lo indica (`withdrawal_checked = false`). |
+| Límite | Una retirada que respondió `Unavailable` en el lado pequeño puede acabar aplicada: dejó su lápida en los almacenes que alcanzaba, y al sanar la reparación la lleva a todos. Es el resultado incierto del contrato. Mientras tanto, unos clientes pueden verla y otros no; después, todos ven lo mismo. |
 | Objetivo | Tras sanar, las lápidas llegan a todos los almacenes y cada objeto vuelve a N réplicas en el tiempo de reconciliación, que se mide. |
+
+**En la versión nativa**, con nodos reales y una partición 2 | 3 de unos 20 s (`DTN_STORE_LOST_SECONDS` = 5, `DTN_REPAIR_INTERVAL_SECONDS` = 3, `DTN_GC_GRACE_SECONDS` = 20), el tiempo de reconciliación fue de entre 1,4 y 3,7 s en cuatro ejecuciones. En las dos en que se midió, las copias de más desaparecieron entre 11 y 12 s después de sanar.
 
 ---
 

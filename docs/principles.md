@@ -88,7 +88,7 @@ Cada principio tiene tres partes:
 
 **Por qué.** Para demostrar qué hace el sistema ante un fallo hay que poder provocarlo cuando se quiere y repetirlo igual.
 
-**Cómo se comprueba.** Cada escenario de fallo que se estudie tiene un comando o un parámetro concreto para provocarlo. En el prototipo, cada fallo del «Modelo de fallos» de `decisions.md` tiene su orden de `dtn.admin` (`crash`, `freeze` y `resume`, `corrupt`) y su botón en el panel web, y la orden y el panel registran cada fallo que provocan con su hora. Todavía falta una forma de provocar la lentitud moderada.
+**Cómo se comprueba.** Cada escenario de fallo que se estudie tiene un comando o un parámetro concreto para provocarlo. En el prototipo, cada fallo del «Modelo de fallos» de `decisions.md` tiene su orden de `dtn.admin` (`crash`, `freeze` y `resume`, `corrupt`) y su botón en el panel web, y la orden y el panel registran cada fallo que provocan con su hora. Todavía falta en él una forma de provocar la lentitud moderada. En la versión nativa cada fallo, también los de red, es una orden de `cluster.sh`, que lo anota con su hora.
 
 ## P9 · Ray solo en el prototipo; lo distribuido de la versión nativa lo construimos nosotros
 
