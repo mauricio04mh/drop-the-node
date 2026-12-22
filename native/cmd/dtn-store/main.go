@@ -24,6 +24,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
+	"github.com/mauricio04mh/drop-the-node/native/internal/repair"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
 )
@@ -90,6 +91,14 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	if err := checkOthers(ctx, m, cfg.Name, params, st.Incarnation(), log); err != nil {
 		return err
 	}
+	repairer, err := repair.New(st, m, params, repair.Config{
+		Interval: cfg.RepairInterval, ProbeInterval: cfg.ProbeInterval, StoreLost: cfg.StoreLost, Grace: cfg.GCGrace,
+		Timeout: cfg.Timeout, MinWriteRate: cfg.MinWriteMBps * 1e6, Parallel: cfg.BackgroundConcurrency,
+	}, log)
+	if err != nil {
+		return err
+	}
+	defer repairer.Close()
 	lis, err := net.Listen("tcp", address)
 	if err != nil {
 		return err
@@ -102,6 +111,7 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	background, stopBackground := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	wg.Go(func() { scrub(background, st, cfg.ScrubInterval, log) })
+	wg.Go(func() { repairer.Run(background) })
 	defer func() { stopBackground(); wg.Wait() }()
 
 	select {

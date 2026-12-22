@@ -75,9 +75,11 @@ type Store struct {
 	ScrubInterval         time.Duration
 	GCGrace               time.Duration
 	MaxUploadBytes        int64 // no object is larger than the largest original
-	// The failure detector the store uses when it copies objects to others.
-	TimeoutMin, TimeoutMax time.Duration
-	MinWriteMBps           float64
+	// How long to wait for another store: a request may take Timeout, plus
+	// what its size needs at MinWriteMBps. Nobody waits for this work, so it
+	// needs no adaptive timeout.
+	Timeout      time.Duration
+	MinWriteMBps float64
 
 	values map[string]string
 }
@@ -153,8 +155,7 @@ func LoadStore(lookup Lookup) (Store, error) {
 		ScrubInterval:         r.seconds("DTN_SCRUB_INTERVAL_SECONDS", 3600),
 		GCGrace:               r.seconds("DTN_GC_GRACE_SECONDS", 86400),
 		MaxUploadBytes:        int64(r.integer("DTN_MAX_UPLOAD_BYTES", 209_715_200)),
-		TimeoutMin:            r.millis("DTN_TIMEOUT_MIN_MS", 200),
-		TimeoutMax:            r.millis("DTN_TIMEOUT_MAX_MS", 2000),
+		Timeout:               r.millis("DTN_TIMEOUT_MAX_MS", 2000),
 		MinWriteMBps:          r.float("DTN_MIN_WRITE_MBPS", 10),
 	}
 	if r.err != nil {
@@ -179,10 +180,8 @@ func (c Store) validate() error {
 	if c.BackgroundConcurrency < 1 || c.BackgroundConcurrency >= c.Concurrency {
 		return errorf("need 1 <= DTN_BACKGROUND_CONCURRENCY < DTN_STORE_CONCURRENCY")
 	}
-	if err := checkTimeouts(c.TimeoutMin, c.TimeoutMax); err != nil {
-		return err
-	}
 	return positive(map[string]float64{
+		"DTN_TIMEOUT_MAX_MS":          c.Timeout.Seconds(),
 		"DTN_REPAIR_INTERVAL_SECONDS": c.RepairInterval.Seconds(),
 		"DTN_PROBE_INTERVAL_SECONDS":  c.ProbeInterval.Seconds(),
 		"DTN_STORE_LOST_SECONDS":      c.StoreLost.Seconds(),

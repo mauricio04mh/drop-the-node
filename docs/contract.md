@@ -356,7 +356,7 @@ Cada orden deja además un registro, con su configuración y cada operación con
 
 ## 7. Interfaz de un almacén
 
-Las secciones anteriores describen lo que ve quien usa el sistema. Esta describe la frontera entre el cliente y cada almacén. Es una interfaz interna: no se congela con el resto del contrato y puede cambiar si una implementación lo necesita, siempre que se sigan cumpliendo las secciones anteriores. En el prototipo son métodos de un actor; en la versión nativa, peticiones por la red. Su significado y sus errores son los mismos en ambos casos. La usan la biblioteca del cliente y el agente de reparación, nunca una persona.
+Las secciones anteriores describen lo que ve quien usa el sistema. Esta describe la frontera entre el cliente y cada almacén. Es una interfaz interna: no se congela con el resto del contrato y puede cambiar si una implementación lo necesita, siempre que se sigan cumpliendo las secciones anteriores. En el prototipo son métodos de un actor; en la versión nativa, peticiones por la red. Su significado y sus errores son los mismos en ambos casos. La usan la biblioteca del cliente y la reparación (un agente en el prototipo, cada almacén en la versión nativa), nunca una persona.
 
 ### 7.1 Reglas comunes
 
@@ -425,7 +425,7 @@ Devuelve las lápidas que guarda de esa pista o de ese archivo original, normalm
 
 #### `delete_if_older(id, seconds) → {deleted: bool, reason: "deleted" | "recent" | "absent"}`
 
-Borra el objeto solo si su antigüedad supera `seconds`. La antigüedad es el tiempo transcurrido desde su última escritura o desde que arrancó el almacén, lo que sea más reciente, medido con un reloj monótono. No depende de la hora del sistema ni se guarda en disco. La comprobación y el borrado se hacen sin que ninguna escritura del mismo objeto pueda colarse entre ambos (ver «Cómo borra un almacén un objeto sin uso»). Solo la usa el agente de reparación.
+Borra el objeto solo si su antigüedad supera `seconds`. La antigüedad es el tiempo transcurrido desde su última escritura o desde que arrancó el almacén, lo que sea más reciente, medido con un reloj monótono. No depende de la hora del sistema ni se guarda en disco. La comprobación y el borrado se hacen sin que ninguna escritura del mismo objeto pueda colarse entre ambos (ver «Cómo borra un almacén un objeto sin uso»). Solo la usa la limpieza: en el prototipo la pide el agente de reparación; en la versión nativa, cada almacén la aplica a sus propias copias.
 
 | Resultado | Significado |
 |---|---|
