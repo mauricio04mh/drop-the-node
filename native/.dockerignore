@@ -1,0 +1,7 @@
+# Only what the build needs, so tests and scripts do not invalidate it.
+**
+!go.mod
+!go.sum
+!cmd
+!internal
+**/*_test.go

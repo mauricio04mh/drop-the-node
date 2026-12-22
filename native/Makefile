@@ -1,4 +1,4 @@
-.PHONY: test race lint vectors proto
+.PHONY: test race lint vectors proto e2e
 
 # Every package with its tests.
 test:
@@ -7,6 +7,10 @@ test:
 # The same, with the race detector.
 race:
 	go test -race ./...
+
+# Against real nodes: starts the cluster of deploy/cluster.sh if it is not up.
+e2e:
+	DTN_E2E=1 go test -count=1 -v ./tests
 
 lint:
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "$$unformatted"; exit 1; fi
