@@ -372,8 +372,8 @@ Las secciones anteriores describen lo que ve quien usa el sistema. Esta describe
 
 Guarda un objeto.
 
-1. Si `sha256(data) ≠ id`: `Invalid`, y no se escribe nada.
-2. Si el almacén ya tiene el objeto y su copia es válida, no lo reescribe: renueva su antigüedad, que solo se guarda en memoria (ver `delete_if_older`), y responde `existing` (ver «Qué se hace con los objetos que nadie usa»).
+1. Si `sha256(data) ≠ id`: `Invalid`, y no se guarda nada.
+2. Si el almacén ya tiene el objeto y su copia es válida, no lo reescribe, y puede responder sin esperar a recibir `data`: renueva su antigüedad, que solo se guarda en memoria (ver `delete_if_older`), y responde `existing` (ver «Qué se hace con los objetos que nadie usa»).
 3. Si no lo tiene, o su copia estaba dañada, lo escribe en un archivo temporal, fuerza la escritura, lo renombra y fuerza la carpeta. Solo entonces responde `new` (ver «Cómo guarda un almacén sus objetos»).
 4. Si el objeto es un manifiesto o una lápida, lo añade a su índice (ver «Cómo se escriben los manifiestos y las lápidas»).
 

@@ -137,7 +137,7 @@ Para leer o escribir, un cliente necesita saber qué almacenes forman el sistema
 
 1. **Archivo de miembros.** Un archivo, el mismo para todos los procesos, da para cada nombre lógico su dirección (`store-3 → 10.77.0.13:7400`). Las direcciones son IP fijas de la red de los nodos, sin resolución de nombres de por medio.
 2. **Encarnación.** Cada almacén guarda en su carpeta de datos un contador que incrementa y fuerza a disco en cada arranque. Distingue un proceso nuevo del mismo almacén lógico de uno anterior: lo que llega con una encarnación vieja es de un proceso que ya no existe.
-3. **Saludo.** Al conectarse a un almacén, el cliente o el otro almacén pide `ping` y comprueba que responde el nombre lógico esperado en esa dirección, con el mismo S, el mismo N y la misma versión de protocolo. Si no coincide, no trabaja con él y lo registra. Un cambio de encarnación se registra y no invalida nada: los objetos del almacén no cambian al reiniciarse.
+3. **Saludo.** Al conectarse a un almacén, el cliente o el otro almacén pide `ping` y comprueba que responde el nombre lógico esperado en esa dirección, con el mismo S, el mismo N y la misma versión de protocolo. Si no coincide, no trabaja con él y lo registra. Un cambio de encarnación se registra y no invalida nada: los objetos del almacén no cambian al reiniciarse. Además, cada petición lleva el nombre, S, N y la versión que espera quien la envía, y el almacén rechaza sin ningún efecto la que no coincide: gRPC reconecta por su cuenta, y tras una reconexión en esa dirección puede responder otro proceso.
 4. La autenticación del saludo la da el certificado de cada nodo (ver «Quién puede hacer qué»): una dirección que responde con otro nombre, o sin certificado válido, no es un miembro.
 
 **En el prototipo** no hay archivo de miembros ni direcciones: los almacenes son actores con nombre en el espacio de nombres de Ray, que los localiza por su nombre, y la encarnación solo se ve en `ping`.
@@ -214,10 +214,10 @@ Clientes y almacenes, y los almacenes entre sí, se piden operaciones a través 
 **gRPC con Protocol Buffers, usado de forma explícita.**
 
 1. **Una conexión por almacén**, abierta a la dirección del archivo de miembros. Sin resolución de nombres ni reparto de carga de gRPC: a qué almacén va cada petición lo decide el cliente.
-2. **Sin reintentos automáticos** de gRPC. Repetir una petición es una decisión de la aplicación, que sabe qué operaciones son idempotentes (ver «Qué hace el reproductor cuando una lectura falla»).
+2. **Sin reintentos automáticos** de gRPC. Repetir una petición es una decisión de la aplicación, que sabe qué operaciones son idempotentes (ver «Qué hace el reproductor cuando una lectura falla»). Queda una excepción que gRPC no permite apagar: reenvía por su cuenta una petición que ningún almacén llegó a procesar. No puede causar un segundo efecto.
 3. **Plazos y cancelación** en cada petición. Cuando el cliente cancela la lectura duplicada que sobra, el almacén lo ve y deja de enviar.
 4. **Errores:** cada error del contrato (`NotFound`, `Unavailable`, `Corrupt`, `Invalid`, `Conflict`) viaja con un código de estado y un detalle que conserva su clase y sus campos, como el motivo de saturación o el `op_id`.
-5. **Objetos grandes:** el original de una subida, de hasta `DTN_MAX_UPLOAD_BYTES`, viaja en un flujo de trozos de 1 MiB; los segmentos, manifiestos y lápidas, en un solo mensaje.
+5. **Objetos grandes:** el original de una subida, de hasta `DTN_MAX_UPLOAD_BYTES`, viaja en un flujo de trozos de 1 MiB, que el almacén escribe en disco según llegan, sin tener el objeto entero en memoria; los segmentos, manifiestos y lápidas caben en el primer trozo. Las respuestas que crecen con el número de objetos (`search`, `inventory` y `survey`) también van en un flujo, porque gRPC limita cada mensaje a 4 MiB. Una respuesta cortada es un error, nunca una respuesta más corta.
 6. Los comportamientos de gRPC de los que depende el diseño (que una llamada cancelada llega al servidor, que un plazo vencido no deja la llamada abierta, qué ve el cliente si el servidor muere a mitad, que no hay reintentos ocultos) se fijan con pruebas antes de depender de ellos.
 
 | Tipo | Declaración |
