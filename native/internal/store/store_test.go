@@ -444,3 +444,25 @@ func TestCancelledRequestDoesNothing(t *testing.T) {
 	_, err = s.Get(ctx, Foreground, "op", ids.Of(data))
 	wantClass(t, err, dtnerr.ClassNotFound)
 }
+
+func TestTrackOnlyTombstoneIsNotFoundByTheOriginal(t *testing.T) {
+	s, dir, clock := newStore(t)
+	track, other, orig := ids.Of([]byte("a")), ids.Of([]byte("b")), ids.Of([]byte("orig"))
+	put(t, s, objects.EncodeTombstone(objects.Tombstone{TrackID: track, Reason: "título mal escrito"}))
+	check := func(s *Store) {
+		t.Helper()
+		if ts, err := s.Tombstones(ctx, Foreground, "op", track, orig); err != nil || len(ts) != 1 || !ts[0].TrackOnly() {
+			t.Fatalf("by track: %+v, %v", ts, err)
+		}
+		if ts, err := s.Tombstones(ctx, Foreground, "op", other, orig); err != nil || len(ts) != 0 {
+			t.Fatalf("another track with the same original: %+v, %v", ts, err)
+		}
+		res, err := s.Search(ctx, Foreground, "op", "")
+		if err != nil || len(res.Tombstoned) != 1 || res.Tombstoned[0] != (Tombstoned{TrackID: track}) {
+			t.Fatalf("search: %+v, %v", res, err)
+		}
+	}
+	check(s)
+	s.Close()
+	check(open(t, dir, clock))
+}
