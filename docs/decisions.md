@@ -27,9 +27,9 @@ El sistema ofrece cuatro operaciones:
 - **Subir** una pista con licencia adecuada.
 - **Buscar y listar** pistas por sus metadatos.
 - **Reproducir** una pista desde almacenamiento distribuido, y seguir dando servicio útil si cae una fuente y queda otra válida.
-- **Retirar** una pista, por ejemplo si se descubre que no tenía una licencia adecuada. La retirada es definitiva.
+- **Retirar** una pista, por ejemplo si se descubre que no tenía una licencia adecuada o que sus metadatos están mal. La retirada es definitiva.
 
-No se ofrece **editar** una pista ya subida: para corregir algo, se sube de nuevo. La razón está en «Dónde viven los metadatos de cada pista»: sin edición, ningún dato guardado cambia nunca, y eso evita tener que ordenar escrituras entre réplicas.
+No se ofrece **editar** una pista ya subida: para corregir algo, se sube de nuevo y se retira la anterior (ver «Cómo se retira una pista»). La razón está en «Dónde viven los metadatos de cada pista»: sin edición, ningún dato guardado cambia nunca, y eso evita tener que ordenar escrituras entre réplicas.
 
 Metadatos mínimos de una pista:
 
@@ -146,6 +146,7 @@ Cada proceso lee su configuración de su propio entorno, así que nada impide po
 
 1. Cada almacén informa en `ping` del S y el N con que arrancó. Al arrancar los almacenes, y al conectarse un cliente u otro almacén (en el prototipo, el agente de reparación), se comparan con los propios y, si no coinciden, el proceso se niega a trabajar con un error que dice qué almacén discrepa.
 2. La carpeta de datos guarda S y N la primera vez que arrancan los almacenes, y arrancarlos después con otros valores se rechaza. Los datos sobreviven a los procesos: cambiar S reordenaría la colocación de todo lo guardado, y cambiar N cambiaría cuántas copias se esperan de cada objeto.
+3. El archivo de miembros debe listar exactamente S almacenes, y cada proceso lo comprueba al arrancar. S no se deduce de lo que contenga el archivo: un almacén borrado o añadido por error cambiaría el orden de colocación de todo lo guardado sin que nadie lo hubiera decidido.
 
 Los demás parámetros pueden ser distintos en cada proceso: cada cliente tiene su propio detector de fallos, y quien pide un borrado indica de forma explícita sus segundos.
 
@@ -154,6 +155,7 @@ Los demás parámetros pueden ser distintos en cada proceso: cada cliente tiene 
 | Supuesto | El conjunto de almacenes no cambia mientras el sistema funciona. |
 | Corrección | Ningún proceso lee ni escribe con un S o un N distintos de los de los almacenes que le responden al conectarse. |
 | Corrección | Ningún proceso trabaja con un almacén cuyo nombre lógico no es el que el archivo de miembros asocia a esa dirección. |
+| Corrección | Ningún proceso arranca con un archivo de miembros que no liste exactamente S almacenes. |
 | Límite | Un almacén que no responde al conectarse no se comprueba. |
 | Límite | Cambiar S o N exige empezar con una carpeta de datos vacía: no hay migración. Cambiar la dirección de un nodo exige cambiar el archivo de miembros. |
 
@@ -297,8 +299,9 @@ El identificador de una pista es el hash de su manifiesto, y el de una lápida, 
 
 - Claves en orden alfabético, sin espacios, codificado en UTF-8. Las duraciones se guardan en milisegundos enteros, para no depender de cómo se escriben los decimales.
 - **Manifiesto:** `{"artist", "duration_ms", "init", "license", "original", "segments": [{"duration_ms", "id"}, …], "title", "type": "manifest", "version": 1}`.
-- **Lápida:** `{"original", "reason", "track_id", "type": "tombstone", "version": 1}`, donde `original` es el hash del archivo original de la pista.
-- Al guardar un objeto, el almacén intenta leerlo como JSON con un `type` conocido. Si lo consigue, lo añade a su índice de manifiestos o de lápidas; si no, es un segmento o un original, y lo trata como bytes opacos. Las lápidas se indexan por `track_id` y por `original`.
+- **Lápida de una grabación:** `{"original", "reason", "track_id", "type": "tombstone", "version": 1}`, donde `original` es el hash del archivo original de la pista.
+- **Lápida de solo una pista:** `{"reason", "scope": "track", "track_id", "type": "tombstone", "version": 1}`. No lleva `original`, así que no alcanza a otras pistas. **En el prototipo** no existe.
+- Al guardar un objeto, el almacén intenta leerlo como JSON con un `type` conocido. Si lo consigue, lo añade a su índice de manifiestos o de lápidas; si no, es un segmento o un original, y lo trata como bytes opacos. Las lápidas se indexan por `track_id` y, las de una grabación, también por `original`.
 - **Las dos implementaciones escriben los mismos bytes.** Así, la misma subida da el mismo identificador en las dos, y se pueden comparar con las mismas pistas. Las reglas exactas: los caracteres no ASCII se escriben tal cual en UTF-8, sin secuencias `\u`, y solo se escapan las comillas, la barra invertida y los caracteres de control; los números son siempre enteros. La versión nativa no usa la serialización JSON estándar de Go, que escapa `<`, `>` y `&`, sino un serializador propio, comprobado contra manifiestos y lápidas generados por el prototipo.
 
 | Tipo | Declaración |
@@ -417,18 +420,20 @@ La exigencia de licencia adecuada implica poder retirar una pista publicada sin 
 
 **Retirada con lápidas.**
 
-1. La lápida es un objeto inmutable, identificado por su hash. Lleva el identificador de la pista y el hash de su archivo original.
-2. **Se retira la grabación, no solo la pista.** El problema de una licencia es del audio, no del título: la lápida retira también cualquier otra pista con el mismo archivo original, ya subida o que se suba después.
+1. La lápida es un objeto inmutable, identificado por su hash. Lleva el identificador de la pista y, si retira la grabación, el hash de su archivo original.
+2. **Dos alcances: la grabación o solo la pista.** El problema de una licencia es del audio, no del título: la lápida de la grabación, que es la normal, retira también cualquier otra pista con el mismo archivo original, ya subida o que se suba después. Unos metadatos mal escritos son un problema de la pista, no del audio: la lápida de solo la pista se pide de forma explícita y deja disponibles las demás. Con un solo alcance, el de la grabación, quitar una pista mal escrita prohibiría también su versión corregida; con solo el de la pista, una licencia se esquivaría cambiando el título.
 3. **Se replica en todos los almacenes, no solo en N.** El cliente la escribe en todos los que responden y confirma cuando la tienen N; la reparación la copia después a los que faltan. Una lápida ocupa unos cientos de bytes, y así, pasada la reparación, cualquier almacén vivo conoce la retirada, aunque haya más de 2 caídos.
-4. La búsqueda devuelve también las lápidas, y el cliente descarta las pistas retiradas y las que tienen el mismo original.
+4. La búsqueda devuelve también las lápidas, y el cliente descarta las pistas retiradas y las que tienen el original de una grabación retirada.
 5. Antes de empezar a reproducir, el cliente comprueba que no haya lápida (ver «Cómo encuentra el cliente la lápida de una pista»). Una reproducción ya empezada termina normalmente.
-6. Antes de escribir una lápida, el cliente comprueba si ya hay alguna para la pista o su original. Si la hay, no escribe otra: retirar una pista ya retirada no cambia nada, aunque el motivo sea distinto.
+6. Antes de escribir una lápida, el cliente comprueba si lo que se pide ya está cubierto. Si lo está, no escribe otra, aunque el motivo sea distinto. La retirada de la grabación solo la cubre otra de la grabación; la de solo la pista, cualquiera de las dos. Así, quien retira una pista por sus datos y después descubre que no había licencia todavía puede retirar la grabación.
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Con como mucho 2 almacenes caídos, una pista cuya retirada se confirmó no aparece en ninguna búsqueda completa posterior, y tampoco ninguna otra con el mismo archivo original. |
+| Corrección | Con como mucho 2 almacenes caídos, una pista cuya retirada se confirmó no aparece en ninguna búsqueda completa posterior. Si se retiró la grabación, tampoco ninguna otra con el mismo archivo original. |
+| Corrección | Retirar solo una pista no retira ninguna otra. |
 | Objetivo | Tras la reparación, cada lápida está en todos los almacenes, y basta con que responda uno para ver la retirada. |
 | Límite | El original se reconoce por su hash: recodificar o modificar el archivo esquiva la retirada. |
+| Límite | La retirada de solo la pista no protege una licencia: el audio se puede volver a publicar. |
 | Supuesto | Una retirada no se deshace. Deshacerla sería un cambio no monótono y volvería a exigir orden entre réplicas. |
 
 ---
@@ -437,7 +442,7 @@ La exigencia de licencia adecuada implica poder retirar una pista publicada sin 
 
 ### El problema
 
-El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a subir exactamente el mismo audio con los mismos metadatos que una pista retirada, obtiene el mismo identificador, y ese identificador ya tiene lápida. Si cambia los metadatos, obtiene otro identificador, pero el archivo original es el mismo, y la retirada es de la grabación (ver «Cómo se retira una pista»). Hay que decidir qué responde la subida y cuándo lo comprueba.
+El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a subir exactamente el mismo audio con los mismos metadatos que una pista retirada, obtiene el mismo identificador, y ese identificador ya tiene lápida. Si cambia los metadatos, obtiene otro identificador, pero el archivo original es el mismo, y lo que pase depende del alcance de la retirada (ver «Cómo se retira una pista»). Hay que decidir qué responde la subida y cuándo lo comprueba.
 
 ### Posibles soluciones
 
@@ -458,7 +463,7 @@ El identificador de una pista es el hash de su manifiesto. Si alguien vuelve a s
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Con como mucho 2 almacenes caídos, una subida nunca confirma una pista cuya retirada, o la de otra con el mismo original, se confirmó antes de empezar la subida. |
+| Corrección | Con como mucho 2 almacenes caídos, una subida nunca confirma una pista retirada, ni una cuya grabación se retiró, si la retirada se confirmó antes de empezar la subida. |
 
 ---
 
@@ -500,7 +505,7 @@ Antes de reproducir, antes de empezar a escribir una subida y antes de retirar, 
 
 **Calcular el identificador de la lápida.** Solo es posible si la lápida no lleva motivo ni ningún otro dato variable, y entonces se pierde el motivo de la retirada.
 
-**Una consulta por identificador de pista.** Cada almacén indexa sus lápidas por el `track_id` y el `original` que contienen (ver «Cómo se escriben los manifiestos y las lápidas») y responde si tiene alguna para esa pista o ese original. El cliente pregunta a todos los almacenes a la vez, con plazo.
+**Una consulta por identificador de pista.** Cada almacén indexa sus lápidas por el `track_id` y, si lo llevan, el `original` (ver «Cómo se escriben los manifiestos y las lápidas») y responde si tiene alguna para esa pista o ese original. El cliente pregunta a todos los almacenes a la vez, con plazo.
 
 ### Decisión
 
@@ -1054,7 +1059,7 @@ Biblioteca del cliente:
 | `search(query)` | Pistas encontradas, si el resultado es completo y qué almacenes no respondieron | — |
 | `list()` | Igual que `search` | — |
 | `play(track_id)` | Una sesión de reproducción: se arranca, se pausa y reanuda, y se detiene; da sus eventos, su estado y su resumen | `Invalid`, `NotFound`, `Unavailable` |
-| `withdraw(track_id, reason)` | — | `Invalid`, `NotFound`, `Unavailable` |
+| `withdraw(track_id, reason, only_track)` | — | `Invalid`, `NotFound`, `Unavailable` |
 
 **Resultado completo:** una búsqueda es completa si los almacenes que no respondieron son menos de N. Así, cada manifiesto tiene al menos una réplica entre los que sí respondieron, y el cliente puede afirmarlo sin consultar nada más. El comportamiento con almacenes inaccesibles queda así expresado en la propia interfaz.
 
@@ -1115,7 +1120,7 @@ La biblioteca del cliente es la interfaz para otro programa. Para usar el sistem
 | `dtn upload FILE --title T --artist A --license L` | Imprime el identificador de la pista. |
 | `dtn search TEXTO`, `dtn list` | Una línea por pista e indicación de si el resultado es completo. |
 | `dtn play TRACK_ID [--headless]` | Los eventos de la sesión, uno por línea, y un resumen al final. |
-| `dtn withdraw TRACK_ID --reason MOTIVO` | Nada si tiene éxito. |
+| `dtn withdraw TRACK_ID --reason MOTIVO [--only-track]` | Nada si tiene éxito. |
 
 Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 1 cualquier otro final (una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. Toda orden admite `--json` y `-v`.
 
@@ -1377,7 +1382,7 @@ Modelo de confianza:
 | Almacén | Sí | Certificado con su nombre lógico | Sus copias y la reparación | Puede caer o no responder; no miente |
 | Cliente `listener` | No | Certificado | Solo leer | Puede ser cualquiera con un certificado |
 | Cliente `uploader` | Para subir | Certificado | Añadir objetos; nunca cambiar ni borrar uno, porque el identificador es su hash | Puede subir de más dentro de los límites de subida |
-| Cliente `curator` | Para retirar | Certificado | Retirar pistas, de forma definitiva | Retira solo pistas sin licencia adecuada |
+| Cliente `curator` | Para retirar | Certificado | Retirar pistas y grabaciones, de forma definitiva | Retira solo lo que no tiene licencia adecuada o está mal descrito |
 | Operador de la máquina | Totalmente | Acceso a la máquina | Arrancar, detener y dañar nodos; emitir certificados | — |
 
 | Tipo | Declaración |

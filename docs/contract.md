@@ -8,6 +8,8 @@ Al cerrar la Fase 1 este contrato se congela, salvo la sección 7: solo se cambi
 
 Cambios justificados desde entonces: se añaden los permisos y el error `Forbidden` (§ 2.1, § 2.7), y las promesas pasan a valer también ante caídas de nodos enteros y particiones de red (§ 4, § 5). Los dos amplían lo que el sistema promete sin cambiar ni retirar nada de lo prometido. Los permisos responden a que retirar es definitivo y a que los almacenes se piden copias entre sí: sin identidad, cualquiera que alcanzara la red podría retirar pistas o hacerse pasar por un almacén (ver «Quién puede hacer qué»). El prototipo no implementa ninguno de los dos cambios: no tiene autenticación y todos sus almacenes están en una sola máquina.
 
+También se añade un segundo alcance de retirada, la de una sola pista (§ 3.4). Lo que ya hacía `withdraw` no cambia y sigue siendo el valor por defecto. Responde a que, sin editar y retirando siempre la grabación, unos metadatos mal escritos no se podían quitar sin prohibir el audio. El prototipo solo retira grabaciones.
+
 Notación: **S** almacenes, **N** réplicas de cada objeto, **F** almacenes caídos a la vez. Valores actuales: S = 5, N = 3, F = 2 (ver «Cuántas copias guardar de cada objeto y en cuántos almacenes»).
 
 ---
@@ -16,7 +18,7 @@ Notación: **S** almacenes, **N** réplicas de cada objeto, **F** almacenes caí
 
 ### Pista
 
-Una pista es audio con sus metadatos, subido una vez y nunca editado. Para corregir algo se sube de nuevo, lo que produce otra pista.
+Una pista es audio con sus metadatos, subido una vez y nunca editado. Para corregir unos metadatos se sube de nuevo, lo que produce otra pista, y se retira la anterior sola (§ 3.4).
 
 ### Identificador de pista
 
@@ -45,7 +47,7 @@ no existe ──upload──▶ subiendo (invisible) ──▶ visible ──▶
 - **Subiendo:** sus segmentos ya pueden estar guardados, pero ningún almacén tiene todavía su manifiesto: ninguna búsqueda la devuelve y no se puede reproducir.
 - **Visible:** algún almacén tiene su manifiesto. Puede aparecer en las búsquedas y se reproduce entera, porque todos sus segmentos se guardaron antes. Una pista pasa por este estado mientras se escribe su manifiesto, y se queda en él si la subida falla a mitad, hasta que se repite la subida o la reparación completa las réplicas del manifiesto.
 - **Confirmada:** su manifiesto tiene N réplicas. Es lo que espera `upload` para devolver el identificador, y desde ese momento se cumplen todas las garantías de la búsqueda (§ 3.2).
-- **Retirada:** es definitivo. Retirar una pista retira la grabación: queda retirada también cualquier otra pista con el mismo archivo original, ya subida o que se suba después. No vuelve a estar visible, ni siquiera subiéndola de nuevo (§ 3.1, § 3.4).
+- **Retirada:** es definitivo y tiene dos alcances. Retirar la **grabación**, que es lo normal, retira también cualquier otra pista con el mismo archivo original, ya subida o que se suba después. Retirar **solo la pista** no afecta a las demás. En los dos casos la pista retirada no vuelve a estar visible, ni siquiera subiéndola de nuevo (§ 3.1, § 3.4).
 
 Los cambios de estado solo avanzan en el sentido de las flechas. Ninguna operación devuelve una pista a un estado anterior.
 
@@ -89,7 +91,7 @@ En `upload` y `withdraw`, un `Unavailable` **no** significa «no ocurrió». Pue
 | `upload` | Sí | Todo se identifica por el hash de su contenido: repetir con el mismo archivo y los mismos metadatos da el mismo identificador y no crea nada nuevo. |
 | `search`, `list` | Sí | Solo leen. |
 | `play` | Sí | Solo lee. |
-| `withdraw` | Sí | Si la pista ya está retirada, no escribe nada y responde éxito. |
+| `withdraw` | Sí | Si lo que pide ya está retirado, no escribe nada y responde éxito. |
 
 **Supuesto:** todos los clientes usan la misma versión de `ffmpeg`, porque con ella recodificar el mismo archivo produce exactamente los mismos bytes. Las dos implementaciones escriben el mismo manifiesto con los mismos bytes, así que la misma subida da el mismo identificador en cualquiera de las dos (ver «Cómo se escriben los manifiestos y las lápidas» y «Cómo se garantiza que repetir una subida produzca lo mismo»).
 
@@ -254,23 +256,28 @@ Al terminar, la sesión da un resumen: tiempo hasta el inicio, número de cortes
 
 **Fuera de alcance en la Fase 1:** saltar a un punto de la pista. Los segmentos se decodifican por separado, así que añadirlo más adelante no cambia nada de lo anterior.
 
-### 3.4 `withdraw(track_id, reason) → ok`
+### 3.4 `withdraw(track_id, reason, only_track) → ok`
 
-Retira una pista de forma definitiva, por ejemplo si se descubre que no tenía una licencia adecuada (ver «Cómo se retira una pista»).
+Retira de forma definitiva (ver «Cómo se retira una pista»). Tiene dos alcances:
 
-**Entrada:** `track_id` y `reason`, un texto no vacío de como mucho 200 caracteres, en NFC y sin espacios en los extremos, que queda guardado en la lápida. El límite mantiene pequeñas las lápidas, que se copian a todos los almacenes.
+| Alcance | Cuándo se usa | Qué deja de estar disponible |
+|---|---|---|
+| La grabación (por defecto) | No hay derecho a publicar ese audio | La pista y cualquier otra con el mismo archivo original, ya subida o que se suba después |
+| Solo la pista (`only_track`) | El audio está bien y sus metadatos no | Esa pista. La misma grabación se puede subir con otros metadatos |
+
+**Entrada:** `track_id` y `reason`, un texto no vacío de como mucho 200 caracteres, en NFC y sin espacios en los extremos, que queda guardado en la lápida; y `only_track`, falso si no se indica. El límite de `reason` mantiene pequeñas las lápidas, que se copian a todos los almacenes.
 
 **Qué ocurre**
 
 1. Se obtiene el manifiesto, con la misma regla que `play`.
-2. Se buscan lápidas de la pista o de su archivo original. Si algún almacén ya tiene una, responde `ok` sin escribir nada.
-3. Si no, se guarda una lápida con el `track_id`, el hash del archivo original y `reason` en todos los almacenes que responden. Responde `ok` en cuanto la tienen N, y la reparación la copia después a los que faltan (ver «Cómo se retira una pista»).
+2. Se buscan lápidas de la pista o de su archivo original. Si lo que se pide ya está cubierto, responde `ok` sin escribir nada: la retirada de la grabación solo la cubre otra de la grabación, y la de solo la pista, cualquiera de las dos.
+3. Si no, se guarda una lápida en todos los almacenes que responden, con el `track_id` y `reason`; la de la grabación lleva además el hash del archivo original. Responde `ok` en cuanto la tienen N, y la reparación la copia después a los que faltan (ver «Cómo se retira una pista»).
 
 **Resultados**
 
 | Resultado | Cuándo |
 |---|---|
-| `ok` | La lápida tiene al menos N réplicas, o la pista ya estaba retirada. |
+| `ok` | La lápida tiene al menos N réplicas, o lo que se pide ya estaba retirado. |
 | `Invalid` | `track_id` mal formado, o `reason` vacío o de más de 200 caracteres. |
 | `NotFound` | La pista no existe, con la misma regla que `play`. |
 | `Unavailable` | No se pudo guardar la lápida con N réplicas. **Resultado incierto:** la pista puede haber quedado retirada. Repetir es seguro. |
@@ -280,9 +287,11 @@ Retira una pista de forma definitiva, por ejemplo si se descubre que no tenía u
 | Tipo | Declaración |
 |---|---|
 | Corrección | Con como mucho 2 almacenes caídos, una pista cuya retirada se confirmó no aparece en ninguna búsqueda completa posterior y no se puede empezar a reproducir. |
-| Corrección | La garantía anterior vale también para cualquier otra pista con el mismo archivo original, ya subida o que se suba después. |
+| Corrección | Si se retira la grabación, la garantía anterior vale también para cualquier otra pista con el mismo archivo original, ya subida o que se suba después. |
+| Corrección | Retirar solo una pista no retira ninguna otra. |
 | Objetivo | La reparación copia cada lápida a todos los almacenes. Desde entonces basta con que responda un almacén para que la retirada se vea en `search` y `play`, aunque haya más de 2 caídos. |
 | Límite | El archivo original se reconoce por su hash: quien lo recodifique o lo modifique puede volver a subir la misma grabación. |
+| Límite | La retirada de solo la pista no protege una licencia: el audio se puede volver a publicar. |
 | Supuesto | Una retirada no se deshace. |
 | Corrección | Solo un cliente con el papel `curator` puede retirar una pista (§ 2.7; ver «Quién puede retirar una pista»). |
 
@@ -305,7 +314,7 @@ En ningún caso el sistema entrega audio distinto del subido ni muestra como com
 
 ## 5. Lo que este contrato no promete
 
-- **Editar** una pista: se sube de nuevo.
+- **Editar** una pista: se sube de nuevo y se retira la anterior sola.
 - **Varias calidades** ni adaptación al ancho de banda.
 - Tolerancia a **almacenes maliciosos** o con fallos arbitrarios. Los hashes detectan datos incorrectos, pero no que un almacén oculte datos.
 - Tolerancia al **fallo de la máquina física** que aloja todos los nodos.
@@ -322,7 +331,7 @@ dtn upload FILE --title T --artist A --license L     → imprime el track_id
 dtn search TEXTO                                     → una línea por pista + estado de completitud
 dtn list                                             → igual que search sin texto
 dtn play TRACK_ID [--headless]                       → eventos de la sesión, uno por línea, y el resumen
-dtn withdraw TRACK_ID --reason MOTIVO
+dtn withdraw TRACK_ID --reason MOTIVO [--only-track]
 ```
 
 | Código de salida | Significado |
@@ -395,7 +404,7 @@ Lista los objetos que guarda: su tamaño, su antigüedad, con la definición de 
 
 #### `search(query) → {manifests: [{track_id, manifest}], tombstoned: [{track_id, original}]}`
 
-Aplica la regla de búsqueda a sus manifiestos (ver «Cómo se busca una pista») y devuelve los que coinciden, cada uno con su identificador. Devuelve además el `track_id` y el `original` de **todas** las lápidas que guarda, porque la lápida de una pista puede estar en un almacén distinto de su manifiesto, o ser de otra pista con el mismo archivo original. Los manifiestos salen de su índice en memoria, que solo contiene copias cuyo hash se comprobó al guardarlas o al arrancar el almacén, así que lo devuelto nunca está dañado. No vuelve a leer el disco en cada búsqueda: si después se daña el archivo de un manifiesto, lo detectan la siguiente lectura o la revisión periódica, que lo apartan (ver «Cómo se detecta la corrupción»).
+Aplica la regla de búsqueda a sus manifiestos (ver «Cómo se busca una pista») y devuelve los que coinciden, cada uno con su identificador. Devuelve además el `track_id` y el `original` de **todas** las lápidas que guarda, porque la lápida de una pista puede estar en un almacén distinto de su manifiesto, o ser de otra pista con el mismo archivo original. Las lápidas de solo una pista no llevan `original`. Los manifiestos salen de su índice en memoria, que solo contiene copias cuyo hash se comprobó al guardarlas o al arrancar el almacén, así que lo devuelto nunca está dañado. No vuelve a leer el disco en cada búsqueda: si después se daña el archivo de un manifiesto, lo detectan la siguiente lectura o la revisión periódica, que lo apartan (ver «Cómo se detecta la corrupción»).
 
 | Error | Cuándo |
 |---|---|
@@ -412,7 +421,7 @@ Devuelve en una sola respuesta todo lo que el agente de reparación necesita de 
 
 #### `tombstones(track_id, original) → [tombstone]`
 
-Devuelve las lápidas que guarda de esa pista o de ese archivo original, normalmente ninguna o una. Cada lápida lleva `track_id`, `original` y `reason`. Una lista vacía es una respuesta válida, no un error: significa «yo no tengo ninguna». El cliente decide con la regla de «Cómo encuentra el cliente la lápida de una pista».
+Devuelve las lápidas que guarda de esa pista o de ese archivo original, normalmente ninguna o una. Cada lápida lleva `track_id` y `reason`; las de la grabación, además, `original`, y las de solo una pista, `scope`. Una lista vacía es una respuesta válida, no un error: significa «yo no tengo ninguna». El cliente decide con la regla de «Cómo encuentra el cliente la lápida de una pista».
 
 #### `delete_if_older(id, seconds) → {deleted: bool, reason: "deleted" | "recent" | "absent"}`
 
