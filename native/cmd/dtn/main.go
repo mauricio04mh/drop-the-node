@@ -1,0 +1,314 @@
+// Command dtn uses the system from a terminal or a script (contract § 6):
+//
+//	dtn upload FILE --title T --artist A --license L
+//	dtn search TEXT
+//	dtn list
+//	dtn withdraw TRACK_ID --reason REASON [--only-track]
+//	dtn play TRACK_ID [--headless]
+//
+// Its exit code tells how the operation ended: 0 success, 2 Invalid,
+// 3 NotFound, 4 Unavailable (an uncertain outcome in upload and withdraw),
+// 5 Conflict, 6 Forbidden, and 1 anything else, such as a configuration
+// error. Every command accepts --json and -v. The configuration is the DTN_*
+// variables; the log goes to DTN_LOG_FILE and never mixes with the output.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"math"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+
+	"github.com/mauricio04mh/drop-the-node/native/internal/client"
+	"github.com/mauricio04mh/drop-the-node/native/internal/cluster"
+	"github.com/mauricio04mh/drop-the-node/native/internal/config"
+	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
+	"github.com/mauricio04mh/drop-the-node/native/internal/members"
+	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
+)
+
+const (
+	exitOK    = 0
+	exitOther = 1
+	exitUsage = 2 // a malformed command is a malformed request
+)
+
+var exitCodes = map[dtnerr.Class]int{
+	dtnerr.ClassInvalid:     2,
+	dtnerr.ClassNotFound:    3,
+	dtnerr.ClassUnavailable: 4,
+	dtnerr.ClassConflict:    5,
+	dtnerr.ClassForbidden:   6,
+}
+
+const usage = `usage: dtn [--json] [-v] COMMAND
+
+  upload FILE --title T --artist A --license L   upload a track and print its id
+  search TEXT                                    tracks whose title or artist contain every word
+  list                                           every visible track
+  withdraw TRACK_ID --reason REASON              withdraw a recording for good
+           [--only-track]                        only this track, to correct its metadata
+  play TRACK_ID [--headless]                     play a track (not available yet)
+
+  --json   machine-readable output
+  -v       also show the log on standard error
+`
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	os.Exit(run(ctx, os.Args[1:], os.LookupEnv, os.Stdout, os.Stderr))
+}
+
+type command struct {
+	name                   string
+	args                   []string
+	json, verbose          bool
+	title, artist, license string
+	reason                 string
+	onlyTrack, headless    bool
+}
+
+// parse accepts options before and after the arguments they go with.
+func parse(argv []string) (command, error) {
+	var c command
+	fs := flag.NewFlagSet("dtn", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	common := func(fs *flag.FlagSet) {
+		fs.BoolVar(&c.json, "json", c.json, "")
+		fs.BoolVar(&c.verbose, "v", c.verbose, "")
+		fs.BoolVar(&c.verbose, "verbose", c.verbose, "")
+	}
+	common(fs)
+	if err := fs.Parse(argv); err != nil {
+		return c, err
+	}
+	if fs.NArg() == 0 {
+		return c, errors.New("a command is required")
+	}
+	c.name = fs.Arg(0)
+	rest := fs.Args()[1:]
+
+	fs = flag.NewFlagSet(c.name, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	common(fs)
+	min, max := 1, 1 // arguments
+	var required []string
+	switch c.name {
+	case "upload":
+		fs.StringVar(&c.title, "title", "", "")
+		fs.StringVar(&c.artist, "artist", "", "")
+		fs.StringVar(&c.license, "license", "", "")
+		required = []string{"title", "artist", "license"}
+	case "search":
+		min, max = 0, math.MaxInt
+	case "list":
+		min, max = 0, 0
+	case "withdraw":
+		fs.StringVar(&c.reason, "reason", "", "")
+		fs.BoolVar(&c.onlyTrack, "only-track", false, "")
+		required = []string{"reason"}
+	case "play":
+		fs.BoolVar(&c.headless, "headless", false, "")
+	default:
+		return c, fmt.Errorf("unknown command %q", c.name)
+	}
+	for len(rest) > 0 {
+		if err := fs.Parse(rest); err != nil {
+			return c, err
+		}
+		left := fs.Args()
+		if consumed := len(rest) - len(left); consumed > 0 && rest[consumed-1] == "--" {
+			c.args = append(c.args, left...) // everything after -- is an argument
+			break
+		}
+		if len(left) == 0 {
+			break
+		}
+		c.args = append(c.args, left[0])
+		rest = left[1:]
+	}
+	if len(c.args) < min || len(c.args) > max {
+		return c, fmt.Errorf("%s: wrong number of arguments", c.name)
+	}
+	given := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { given[f.Name] = true })
+	for _, name := range required {
+		if !given[name] {
+			return c, fmt.Errorf("%s: --%s is required", c.name, name)
+		}
+	}
+	return c, nil
+}
+
+func run(ctx context.Context, argv []string, lookup config.Lookup, out, errOut io.Writer) int {
+	cmd, err := parse(argv)
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(out, usage)
+		return exitOK
+	}
+	if err != nil {
+		fmt.Fprintf(errOut, "dtn: %v\n\n%s", err, usage)
+		return exitUsage
+	}
+	cfg, err := config.LoadClient(lookup)
+	if err != nil {
+		return report(err, cmd, errOut)
+	}
+	logOut, closeLog := appendTo(cfg.LogFile, errOut)
+	defer closeLog()
+	if cmd.verbose {
+		logOut = io.MultiWriter(logOut, errOut)
+	}
+	log := logs.New(logOut).With("node", "client", "pid", os.Getpid())
+	log.Info("command", "command", cmd.name, "config", cfg.Values())
+	code := exitOK
+	if err := execute(ctx, cmd, cfg, log, out, errOut); err != nil {
+		code = report(err, cmd, errOut)
+	}
+	log.Info("command done", "command", cmd.name, "exit", code)
+	return code
+}
+
+// appendTo opens a file for appending, creating its folder. If it cannot, it
+// says so and the command goes on without it: losing a record must not
+// prevent the operation.
+func appendTo(path string, errOut io.Writer) (io.Writer, func()) {
+	err := os.MkdirAll(filepath.Dir(path), 0o755)
+	if err == nil {
+		var f *os.File
+		if f, err = os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644); err == nil {
+			return f, func() { f.Close() }
+		}
+	}
+	fmt.Fprintf(errOut, "warning: not recording: %v\n", err)
+	return io.Discard, func() {}
+}
+
+func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logger, out, errOut io.Writer) error {
+	if cmd.name == "play" {
+		return dtnerr.NotImplemented("play is not available yet")
+	}
+	if cfg.TLS.CA != "" {
+		// Sending without the protection that was asked for would be worse
+		// than not sending.
+		return &config.Error{Message: "DTN_TLS_* is set, but this version cannot use TLS yet"}
+	}
+	m, err := members.Load(cfg.MembersFile)
+	if err != nil {
+		return &config.Error{Message: "DTN_MEMBERS_FILE: " + err.Error()}
+	}
+	if err := cfg.CheckMembers(m); err != nil {
+		return err
+	}
+	stores, reachable, err := cluster.Connect(ctx, cfg, m, client.NewOpID(), log)
+	if err != nil {
+		return err
+	}
+	defer stores.Close()
+	// Without any store nothing can be tried, except a search, which always
+	// answers with what it found: nothing, and incomplete.
+	if reachable == 0 && cmd.name != "search" && cmd.name != "list" {
+		return dtnerr.Unavailable("no store of %s answers: is the system running?", cfg.MembersFile)
+	}
+	historyOut, closeHistory := appendTo(cfg.HistoryFile, errOut)
+	defer closeHistory()
+	c := client.New(stores, cfg, log, client.NewHistory(historyOut))
+
+	switch cmd.name {
+	case "upload":
+		id, err := c.Upload(ctx, cmd.args[0], objects.Metadata{Title: cmd.title, Artist: cmd.artist, License: cmd.license})
+		if err != nil {
+			return err
+		}
+		if cmd.json {
+			return printJSON(out, map[string]string{"track_id": id})
+		}
+		fmt.Fprintln(out, id)
+	case "search", "list":
+		result, err := c.Search(ctx, strings.Join(cmd.args, " "))
+		if err != nil {
+			return err
+		}
+		if cmd.json {
+			return printJSON(out, result)
+		}
+		printSearch(out, result)
+	case "withdraw":
+		if err := c.Withdraw(ctx, cmd.args[0], cmd.reason, cmd.onlyTrack); err != nil {
+			return err
+		}
+		if cmd.json {
+			return printJSON(out, map[string]string{"withdrawn": cmd.args[0]})
+		}
+	}
+	return nil
+}
+
+func printJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	return enc.Encode(v)
+}
+
+func printSearch(w io.Writer, r client.SearchResult) {
+	for _, t := range r.Tracks {
+		s := int(math.RoundToEven(t.Duration))
+		fmt.Fprintf(w, "%s  %s — %s  (%d:%02d, %s)\n", t.TrackID, t.Artist, t.Title, s/60, s%60, t.License)
+	}
+	plural := "s"
+	if len(r.Tracks) == 1 {
+		plural = ""
+	}
+	if r.Complete {
+		fmt.Fprintf(w, "%d track%s · complete result\n", len(r.Tracks), plural)
+	} else {
+		fmt.Fprintf(w, "%d track%s · INCOMPLETE result: no answer from %s\n", len(r.Tracks), plural, strings.Join(r.Unreachable, ", "))
+	}
+}
+
+// report prints an error and returns the exit code of its class.
+func report(err error, cmd command, w io.Writer) int {
+	code, name, message := exitOther, "InternalError", err.Error()
+	var opID *string
+	var e *dtnerr.Error
+	var badConfig *config.Error
+	var mismatch *rpc.MismatchError
+	switch {
+	case errors.As(err, &e):
+		name, message = string(e.Class), e.Message
+		if e.OpID != "" {
+			opID = &e.OpID
+		}
+		if c, ok := exitCodes[e.Class]; ok {
+			code = c
+		}
+	case errors.As(err, &badConfig), errors.As(err, &mismatch):
+		name = "ConfigError"
+	}
+	if cmd.json {
+		printJSON(w, map[string]any{"error": name, "message": message, "op_id": opID})
+		return code
+	}
+	suffix := ""
+	if opID != nil {
+		suffix = fmt.Sprintf(" [op %s]", *opID)
+		// Without an op_id the operation never started: nothing is uncertain.
+		if name == string(dtnerr.ClassUnavailable) && (cmd.name == "upload" || cmd.name == "withdraw") {
+			suffix += " (uncertain outcome: repeating is safe)"
+		}
+	}
+	fmt.Fprintf(w, "error: %s: %s%s\n", name, message, suffix)
+	return code
+}
