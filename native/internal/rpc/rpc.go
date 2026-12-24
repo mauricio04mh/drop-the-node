@@ -163,6 +163,9 @@ func fromStatus(err error, name, opID string) error {
 // changing the configuration, never by retrying.
 type MismatchError struct {
 	Store, Message string
+	// Untrusted: it could not even prove who it is. Then what is wrong may be
+	// only that address and not this configuration.
+	Untrusted bool
 }
 
 func (e *MismatchError) Error() string {

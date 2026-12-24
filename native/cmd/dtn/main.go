@@ -32,11 +32,13 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/cluster"
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
+	"github.com/mauricio04mh/drop-the-node/native/internal/store"
 )
 
 const (
@@ -206,10 +208,17 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 	if cmd.name == "play" && !cmd.headless {
 		return dtnerr.Unavailable("this build has no audio output: use --headless")
 	}
-	if cfg.TLS.CA != "" {
-		// Sending without the protection that was asked for would be worse
-		// than not sending.
-		return &config.Error{Message: "DTN_TLS_* is set, but this version cannot use TLS yet"}
+	creds, err := identity.Load(cfg.TLS)
+	if err != nil {
+		return err
+	}
+	log.Info("identity", "caller", creds.String(), "expires", creds.Expires)
+	// The stores refuse it too, and theirs is the refusal that counts. This
+	// one saves encoding a whole file for nothing.
+	for name, kind := range map[string]store.Kind{"upload": store.KindManifest, "withdraw": store.KindTombstone} {
+		if cmd.name == name && !rpc.MayPut(creds.Role, kind) {
+			return dtnerr.Forbidden("the role %s may not %s", creds.Role, name)
+		}
 	}
 	m, err := members.Load(cfg.MembersFile)
 	if err != nil {
@@ -218,7 +227,7 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 	if err := cfg.CheckMembers(m); err != nil {
 		return err
 	}
-	stores, reachable, err := cluster.Connect(ctx, cfg, m, client.NewOpID(), log)
+	stores, reachable, err := cluster.Connect(ctx, cfg, m, creds, client.NewOpID(), log)
 	if err != nil {
 		return err
 	}

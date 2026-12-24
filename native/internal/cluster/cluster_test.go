@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
 
@@ -29,7 +31,7 @@ func within(t *testing.T, d time.Duration) context.Context {
 
 func connect(t *testing.T, stores *testcluster.Cluster, env map[string]string) *Cluster {
 	t.Helper()
-	c, _, err := Connect(within(t, 5*time.Second), stores.Config(env), stores.Members, "connect", testLog(t))
+	c, _, err := Connect(within(t, 5*time.Second), stores.Config(env), stores.Members, testcerts.For(t, identity.Uploader, "ana"), "connect", testLog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -311,7 +313,7 @@ func TestALoserCutByTheDeadlineOfTheOperationIsNotSuspect(t *testing.T) {
 
 func TestCloseDoesNotWaitForAHungLoser(t *testing.T) {
 	stores := testcluster.New(t)
-	c, _, err := Connect(within(t, 5*time.Second), stores.Config(map[string]string{"DTN_HEDGE_DELAY_MS": "0"}), stores.Members, "op", testLog(t))
+	c, _, err := Connect(within(t, 5*time.Second), stores.Config(map[string]string{"DTN_HEDGE_DELAY_MS": "0"}), stores.Members, testcerts.For(t, identity.Uploader, "ana"), "op", testLog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -444,7 +446,7 @@ func TestConnectSparesTheFirstOperationTheDeadStores(t *testing.T) {
 	stores.Stop("store-1")
 	stores.Freeze("store-2")
 	started := time.Now()
-	c, reachable, err := Connect(within(t, 5*time.Second), stores.Config(nil), stores.Members, "op", testLog(t))
+	c, reachable, err := Connect(within(t, 5*time.Second), stores.Config(nil), stores.Members, testcerts.For(t, identity.Uploader, "ana"), "op", testLog(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +461,7 @@ func TestConnectSparesTheFirstOperationTheDeadStores(t *testing.T) {
 
 func TestConnectRefusesStoresWithOtherParameters(t *testing.T) {
 	stores := testcluster.New(t)
-	_, _, err := Connect(within(t, 5*time.Second), stores.Config(map[string]string{"DTN_REPLICAS": "2"}), stores.Members, "op", testLog(t))
+	_, _, err := Connect(within(t, 5*time.Second), stores.Config(map[string]string{"DTN_REPLICAS": "2"}), stores.Members, testcerts.For(t, identity.Uploader, "ana"), "op", testLog(t))
 	var mismatch *rpc.MismatchError
 	if !errors.As(err, &mismatch) {
 		t.Errorf("got %v", err)

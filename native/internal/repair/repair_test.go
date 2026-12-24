@@ -8,11 +8,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
 
@@ -38,7 +40,7 @@ func setup(t *testing.T, cfg Config) fixture {
 // repairer of a running store; a restarted store needs a new one.
 func (f fixture) repairer(name string) *Repairer {
 	f.t.Helper()
-	r, err := New(f.Store(name), f.Members, params, f.cfg, slog.New(slog.DiscardHandler))
+	r, err := New(f.Store(name), f.Members, params, testcerts.For(f.t, identity.Store, name), f.cfg, slog.New(slog.DiscardHandler))
 	if err != nil {
 		f.t.Fatal(err)
 	}

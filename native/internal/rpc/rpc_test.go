@@ -17,10 +17,12 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc/dtnv1"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 )
 
 var params = Params{NumStores: 5, Replicas: 3}
@@ -54,7 +56,7 @@ func serve(t *testing.T, b Backend, address string) (*grpc.Server, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := NewServer(b, params)
+	g := NewServer(b, params, testcerts.For(t, identity.Store, "store-1"), slog.New(slog.NewTextHandler(t.Output(), nil)))
 	go g.Serve(lis)
 	t.Cleanup(g.Stop)
 	return g, lis.Addr().String()
@@ -62,7 +64,12 @@ func serve(t *testing.T, b Backend, address string) (*grpc.Server, string) {
 
 func dial(t *testing.T, name, address string, p Params) *Conn {
 	t.Helper()
-	c, err := Dial(name, address, p)
+	return dialAs(t, testcerts.For(t, identity.Store, "store-2"), name, address, p)
+}
+
+func dialAs(t *testing.T, who *identity.Credentials, name, address string, p Params) *Conn {
+	t.Helper()
+	c, err := Dial(name, address, p, who)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,6 +80,12 @@ func dial(t *testing.T, name, address string, p Params) *Conn {
 func connect(t *testing.T, b Backend) (*Conn, *grpc.Server) {
 	g, addr := serve(t, b, "127.0.0.1:0")
 	return dial(t, "store-1", addr, params), g
+}
+
+// as is another connection to the same store, with another role.
+func (c *Conn) as(t *testing.T, role identity.Role) *Conn {
+	t.Helper()
+	return dialAs(t, testcerts.For(t, role, "ana"), c.name, strings.TrimPrefix(c.cc.Target(), "passthrough:///"), params)
 }
 
 func wantClass(t *testing.T, err error, class dtnerr.Class) {
@@ -129,11 +142,11 @@ func TestEveryOperationKeepsItsAnswer(t *testing.T) {
 	put(t, c, objects.EncodeTombstone(recording))
 	put(t, c, objects.EncodeTombstone(only))
 
-	ts, err := c.Tombstones(ctx, call("op"), track, orig)
+	ts, err := c.as(t, identity.Listener).Tombstones(ctx, call("op"), track, orig)
 	if err != nil || len(ts) != 2 || (ts[0] != recording && ts[1] != recording) || (ts[0] != only && ts[1] != only) {
 		t.Fatalf("tombstones: %+v, %v", ts, err)
 	}
-	res, err := c.Search(ctx, call("op"), "mar")
+	res, err := c.as(t, identity.Listener).Search(ctx, call("op"), "mar")
 	if err != nil || len(res.Manifests) != 1 || res.Manifests[0].TrackID != track || len(res.Tombstoned) != 2 {
 		t.Fatalf("search: %+v, %v", res, err)
 	}
@@ -152,18 +165,8 @@ func TestEveryOperationKeepsItsAnswer(t *testing.T) {
 	if err != nil || kinds[store.KindData] != 1 || kinds[store.KindManifest] != 2 || kinds[store.KindTombstone] != 2 {
 		t.Fatalf("inventory: %v, %v", kinds, err)
 	}
-	for _, d := range []struct {
-		id   string
-		age  time.Duration
-		want store.DeleteReason
-	}{{seg, time.Hour, store.Recent}, {seg, 0, store.Deleted}, {seg, 0, store.Absent}} {
-		time.Sleep(time.Millisecond)
-		if got, err := c.DeleteIfOlder(ctx, call("op"), d.id, d.age); err != nil || got != d.want {
-			t.Fatalf("delete: %v, %v; want %v", got, err, d.want)
-		}
-	}
 	info, err := c.Handshake(ctx, call("op"))
-	if err != nil || info.Store != "store-1" || info.Incarnation != 1 || info.Objects != 4 {
+	if err != nil || info.Store != "store-1" || info.Incarnation != 1 || info.Objects != 5 {
 		t.Fatalf("handshake: %+v, %v", info, err)
 	}
 }
@@ -229,9 +232,9 @@ func TestTheStoreLogsTheCallersOperation(t *testing.T) {
 func TestAStoreRefusesRequestsMeantForAnother(t *testing.T) {
 	_, addr := serve(t, openStore(t, io.Discard), "127.0.0.1:0")
 	for what, c := range map[string]*Conn{
-		"name": dial(t, "store-2", addr, params),
-		"S":    dial(t, "store-1", addr, Params{NumStores: 6, Replicas: 3}),
-		"N":    dial(t, "store-1", addr, Params{NumStores: 5, Replicas: 2}),
+		"certificate": dial(t, "store-2", addr, params),
+		"S":           dial(t, "store-1", addr, Params{NumStores: 6, Replicas: 3}),
+		"N":           dial(t, "store-1", addr, Params{NumStores: 5, Replicas: 2}),
 	} {
 		ctx := within(t, 5*time.Second)
 		data := []byte("data")
@@ -400,7 +403,7 @@ func TestStatsTravelWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.Stats(within(t, 5*time.Second), call("op"))
+	got, err := c.as(t, identity.Admin).Stats(within(t, 5*time.Second), call("op"))
 	if err != nil {
 		t.Fatal(err)
 	}

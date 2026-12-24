@@ -13,7 +13,7 @@ FROM alpine:3.22 AS faults
 RUN apk add --no-cache nftables iproute2-tc
 
 FROM alpine:3.22 AS node
-RUN adduser -D -u 10001 dtn && install -d -o dtn /data
+RUN adduser -D -u 10001 dtn && install -d -o dtn /data /etc/dtn/tls
 COPY --from=build /out/ /usr/local/bin/
 USER dtn
 VOLUME /data

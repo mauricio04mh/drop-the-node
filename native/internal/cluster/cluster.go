@@ -20,6 +20,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/detector"
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
@@ -71,12 +72,15 @@ type Cluster struct {
 	wg      sync.WaitGroup
 }
 
-// Connect prepares the connections and asks every store who it is. A store
-// that answers with another name, S or N is a *rpc.MismatchError: this
-// process would place and count replicas differently. One that does not answer
+// Connect prepares the connections of who creds say and asks every store who
+// it is. A store that answers with another name, S or N is a
+// *rpc.MismatchError: this process would place and count replicas differently.
+// One without a valid certificate is not a member: it counts as not answering,
+// so that taking one address does not stop every client, unless no store is
+// trusted, and then it is this process that is wrong. One that does not answer
 // only becomes suspect, which spares the first operation the wait of finding
 // out; reachable tells how many did answer.
-func Connect(ctx context.Context, cfg config.Client, m members.Members, opID string, log *slog.Logger) (c *Cluster, reachable int, err error) {
+func Connect(ctx context.Context, cfg config.Client, m members.Members, creds *identity.Credentials, opID string, log *slog.Logger) (c *Cluster, reachable int, err error) {
 	params := rpc.Params{NumStores: cfg.NumStores, Replicas: cfg.Replicas}
 	background, stop := context.WithCancel(context.Background())
 	c = &Cluster{
@@ -89,7 +93,7 @@ func Connect(ctx context.Context, cfg config.Client, m members.Members, opID str
 		inFlight: map[string]int{}, probeID: map[string]string{}, stop: stop, closing: background.Done(),
 	}
 	for _, s := range m.Stores {
-		conn, err := rpc.Dial(s.Name, s.Address, params)
+		conn, err := rpc.Dial(s.Name, s.Address, params, creds)
 		if err != nil {
 			c.Close()
 			return nil, 0, err
@@ -123,6 +127,7 @@ func (c *Cluster) handshake(ctx context.Context, opID string) (reachable int, er
 			})
 	}
 	var grace <-chan time.Time
+	var untrusted error
 wait:
 	for len(pending) > 0 {
 		select {
@@ -130,7 +135,11 @@ wait:
 			delete(pending, a.store)
 			var mismatch *rpc.MismatchError
 			if errors.As(a.err, &mismatch) {
-				return 0, mismatch
+				if !mismatch.Untrusted {
+					return 0, mismatch
+				}
+				untrusted = mismatch
+				c.log.Warn("untrusted store", "op_id", opID, "store", a.store, "error", mismatch.Message)
 			}
 			if a.err != nil {
 				c.suspect(a.store, "no handshake", opID, "")
@@ -149,6 +158,9 @@ wait:
 	}
 	for name := range pending {
 		c.suspect(name, "no handshake", opID, "")
+	}
+	if reachable == 0 && untrusted != nil {
+		return 0, untrusted
 	}
 	return reachable, nil
 }

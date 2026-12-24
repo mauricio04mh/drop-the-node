@@ -8,6 +8,9 @@ data/
 **/logs/*.log
 **/logs/*.jsonl
 
+# Certificates and private keys
+/native/deploy/certs/
+
 # Test audio/video: do not commit copyrighted content
 /media/
 *.mp3

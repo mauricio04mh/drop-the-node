@@ -19,10 +19,12 @@ import (
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 )
 
 const (
@@ -89,7 +91,8 @@ func (c *Cluster) Start(name string) {
 		c.t.Fatal(err)
 	}
 	n.address, n.store = lis.Addr().String(), st
-	n.server = rpc.NewServer(&backend{st, n.faults}, rpc.Params{NumStores: NumStores, Replicas: Replicas})
+	n.server = rpc.NewServer(&backend{st, n.faults}, rpc.Params{NumStores: NumStores, Replicas: Replicas},
+		testcerts.For(c.t, identity.Store, name), slog.New(slog.DiscardHandler))
 	go n.server.Serve(lis)
 }
 
@@ -208,11 +211,11 @@ type backend struct {
 	faults *faults
 }
 
-func (b *backend) PutFrom(ctx context.Context, p store.Priority, opID, id string, src io.Reader) (store.Stored, error) {
+func (b *backend) PutFrom(ctx context.Context, p store.Priority, opID, id string, src io.Reader, may func(store.Kind) error) (store.Stored, error) {
 	if err := b.faults.apply(ctx, "put"); err != nil {
 		return "", err
 	}
-	return b.Store.PutFrom(ctx, p, opID, id, src)
+	return b.Store.PutFrom(ctx, p, opID, id, src, may)
 }
 
 func (b *backend) GetTo(ctx context.Context, p store.Priority, opID, id string, w io.Writer) error {

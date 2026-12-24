@@ -1373,23 +1373,25 @@ El sistema guarda audio con licencia y permite retirarlo, y sus nodos se piden c
 
 **TLS mutuo en todas las conexiones, de cliente a almacén y entre almacenes, con el papel en el certificado.**
 
-1. **Autoridad propia.** Un guion crea la autoridad de certificación del sistema y emite un certificado por nodo y por cliente. La clave privada de la autoridad no se copia a ningún nodo.
-2. **Identidad.** El certificado de un almacén lleva su nombre lógico, y el saludo comprueba que coincide con el del archivo de miembros. El de un cliente lleva su nombre y su papel.
-3. **Papeles y permisos.** Cada almacén comprueba el papel antes de atender cada petición:
+1. **Autoridad propia.** Una herramienta del sistema crea la autoridad de certificación y emite un certificado por nodo y por cliente, válidos un año. La clave privada de la autoridad no se copia a ningún nodo, y cada nodo recibe solo su propia clave. **Ningún proceso funciona sin certificado:** un modo sin protección seguiría funcionando si alguien olvidara configurarlo, y nadie lo notaría.
+2. **Identidad.** Todo certificado lleva un papel y un nombre (`dtn://store/store-1`), y se comprueban al abrir cada conexión, antes de enviar nada. Quien se conecta a un almacén exige el nombre lógico que el archivo de miembros da para esa dirección y el papel `store`: un cliente cuyo certificado se llame `store-1` no puede hacerse pasar por él. Un almacén sin certificado válido no es un miembro y cuenta como uno que no responde; no detiene a los clientes, porque entonces bastaría con ocupar una dirección para pararlos a todos. Si ninguno es de confianza, lo que está mal es el certificado de quien pregunta, y la orden termina con un error de configuración.
+3. **Papeles y permisos.** Cada almacén comprueba el papel antes de atender cada petición. Al escribir, además, según la clase del objeto, que solo se conoce por sus bytes: el almacén lo recibe en un archivo temporal, comprueba su hash y su clase, y solo entonces le da su nombre definitivo. Lo que no está en la tabla no lo puede pedir nadie:
 
 | Papel | Puede |
 |---|---|
 | `listener` | Buscar, listar y leer objetos (reproducir) |
 | `uploader` | Lo de `listener`, y escribir segmentos, originales y manifiestos |
 | `curator` | Lo de `listener`, y escribir lápidas (retirar) |
-| `store` | Lo que se piden los almacenes entre sí: `ping`, `survey`, leer y escribir objetos al reparar, incluidas las lápidas |
+| `store` | Lo que se piden los almacenes entre sí: `ping`, `survey` y los inventarios, leer y escribir objetos al reparar, incluidas las lápidas |
 | `admin` | Lo de `listener`, y consultar las estadísticas de cada almacén |
+
+Nadie pide a un almacén que borre: cada uno borra solo sus propias copias (ver «Qué se hace con los objetos que nadie usa»), así que esa petición no existe en la red.
 
 Una conexión sin certificado válido se rechaza antes de llegar a ninguna operación. Una petición que el papel no permite se rechaza sin ningún efecto, con `Forbidden`: no es `Invalid`, porque la petición está bien formada, y quien la recibe no debe repetirla con la misma identidad.
 
 4. **Repeticiones.** TLS impide reenviar tráfico capturado por alguien de fuera. Un cliente autorizado que repite una petición tampoco causa nada nuevo: escribir un objeto es idempotente, porque su identificador es su hash, y una retirada repetida no escribe una segunda lápida (ver «Cómo se retira una pista»).
 5. **Provocar fallos** no es una operación del sistema: se hace desde la máquina que aloja los nodos, deteniendo contenedores o cambiando su red. Quien controla esa máquina lo controla todo.
-6. **Secretos.** Ningún registro contiene claves privadas ni el contenido de los certificados; solo el nombre y el papel de quien pide.
+6. **Secretos.** Ningún registro contiene claves privadas ni el contenido de los certificados; solo el nombre y el papel de quien pide. Cada petición atendida o rechazada, y cada conexión rechazada, queda en el registro del almacén.
 
 Modelo de confianza:
 

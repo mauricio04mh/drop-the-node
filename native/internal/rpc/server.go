@@ -5,17 +5,19 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
+	"log/slog"
+	"slices"
 	"strconv"
-	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc/dtnv1"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
@@ -24,21 +26,22 @@ import (
 // Backend is the store behind the server; *store.Store is the real one.
 type Backend interface {
 	Name() string
-	PutFrom(ctx context.Context, p store.Priority, opID, id string, src io.Reader) (store.Stored, error)
+	PutFrom(ctx context.Context, p store.Priority, opID, id string, src io.Reader, may func(store.Kind) error) (store.Stored, error)
 	GetTo(ctx context.Context, p store.Priority, opID, id string, w io.Writer) error
 	Inventory(ctx context.Context, p store.Priority, opID string) ([]store.InventoryItem, error)
 	Search(ctx context.Context, p store.Priority, opID, query string) (store.SearchResult, error)
 	Survey(ctx context.Context, p store.Priority, opID string) (store.Survey, error)
 	Tombstones(ctx context.Context, p store.Priority, opID, trackID, original string) ([]objects.Tombstone, error)
-	DeleteIfOlder(ctx context.Context, p store.Priority, opID, id string, age time.Duration) (store.DeleteReason, error)
 	Ping(ctx context.Context, opID string) (store.PingInfo, error)
 	Stats(ctx context.Context, opID string) (store.Stats, error)
 }
 
-// NewServer returns a gRPC server for b. The caller gives it a listener.
-func NewServer(b Backend, params Params) *grpc.Server {
-	s := &server{backend: b, params: params}
+// NewServer returns a gRPC server for b, which answers only to callers with a
+// certificate and only what their role allows. The caller gives it a listener.
+func NewServer(b Backend, params Params, creds *identity.Credentials, log *slog.Logger) *grpc.Server {
+	s := &server{backend: b, params: params, log: log}
 	g := grpc.NewServer(
+		grpc.Creds(serverCreds{credentials.NewTLS(creds.Server()), log}),
 		grpc.UnaryInterceptor(s.unary),
 		grpc.StreamInterceptor(s.stream),
 		grpc.KeepaliveParams(keepalive.ServerParameters{Time: keepaliveTime, Timeout: keepaliveTimeout}),
@@ -54,6 +57,7 @@ type server struct {
 	dtnv1.UnimplementedStoreServiceServer
 	backend Backend
 	params  Params
+	log     *slog.Logger
 }
 
 // ---------------------------------------------------------------------------
@@ -61,16 +65,35 @@ type server struct {
 
 type callKey struct{}
 
-func callOf(ctx context.Context) Call { return ctx.Value(callKey{}).(Call) }
+// request is a Call and who the certificate says is making it.
+type request struct {
+	Call
+	caller identity.Identity
+}
+
+func callOf(ctx context.Context) request { return ctx.Value(callKey{}).(request) }
 
 // accept checks a request before any operation sees it. Each request says
 // which store it expects, instead of only the first one of a connection,
 // because gRPC reconnects by itself and another process may be listening then.
-func (s *server) accept(ctx context.Context, method string) (context.Context, error) {
+func (s *server) accept(ctx context.Context, method string) (_ context.Context, err error) {
+	var call Call
+	var caller identity.Identity
+	defer func() {
+		if err != nil {
+			s.log.Warn("request refused", "op_id", call.OpID, "method", method, "caller", caller.String(),
+				"result", string(dtnerr.ClassOf(err)), "error", err.Error())
+		}
+	}()
 	md, _ := metadata.FromIncomingContext(ctx)
-	call, err := parseCall(md)
-	if err != nil {
+	if call, err = parseCall(md); err != nil {
 		return nil, err
+	}
+	if caller, err = callerOf(ctx); err != nil {
+		return nil, err
+	}
+	if !slices.Contains(callers[method], caller.Role) {
+		return nil, dtnerr.Forbidden("the role %s may not do this", caller.Role).WithOp(call.OpID)
 	}
 	if _, ok := ctx.Deadline(); !ok {
 		return nil, dtnerr.Invalid("every request needs a deadline").WithOp(call.OpID)
@@ -90,11 +113,11 @@ func (s *server) accept(ctx context.Context, method string) (context.Context, er
 			}
 		}
 	}
-	attrs := []any{"attempt", call.Attempt}
+	attrs := []any{"attempt", call.Attempt, "caller", caller.String()}
 	if p, ok := peer.FromContext(ctx); ok {
 		attrs = append(attrs, "peer", p.Addr.String())
 	}
-	return store.WithLogAttrs(context.WithValue(ctx, callKey{}, call), attrs...), nil
+	return store.WithLogAttrs(context.WithValue(ctx, callKey{}, request{call, caller}), attrs...), nil
 }
 
 func (s *server) unary(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
@@ -133,7 +156,13 @@ func (s *server) Put(stream grpc.ClientStreamingServer[dtnv1.PutRequest, dtnv1.P
 		return dtnerr.Invalid("put without an object: %v", err)
 	}
 	c := callOf(stream.Context())
-	stored, err := s.backend.PutFrom(stream.Context(), c.Priority, c.OpID, first.Id, &putReader{stream: stream, rest: first.Data})
+	stored, err := s.backend.PutFrom(stream.Context(), c.Priority, c.OpID, first.Id, &putReader{stream: stream, rest: first.Data},
+		func(kind store.Kind) error {
+			if MayPut(c.caller.Role, kind) {
+				return nil
+			}
+			return dtnerr.Forbidden("the role %s may not write a %s", c.caller.Role, kind).WithOp(c.OpID)
+		})
 	if err != nil {
 		return err
 	}
@@ -188,25 +217,6 @@ func (s *server) Tombstones(ctx context.Context, req *dtnv1.TombstonesRequest) (
 		resp.Tombstones = append(resp.Tombstones, objects.EncodeTombstone(t))
 	}
 	return resp, nil
-}
-
-func (s *server) DeleteIfOlder(ctx context.Context, req *dtnv1.DeleteIfOlderRequest) (*dtnv1.DeleteIfOlderResponse, error) {
-	c := callOf(ctx)
-	// A negative age, or one that overflowed into one, would delete anything.
-	if req.AgeMs < 0 || req.AgeMs > math.MaxInt64/int64(time.Millisecond) {
-		return nil, dtnerr.Invalid("age out of range: %d ms", req.AgeMs).WithOp(c.OpID)
-	}
-	reason, err := s.backend.DeleteIfOlder(ctx, c.Priority, c.OpID, req.Id, time.Duration(req.AgeMs)*time.Millisecond)
-	if err != nil {
-		return nil, err
-	}
-	return &dtnv1.DeleteIfOlderResponse{Result: deleteResults[reason]}, nil
-}
-
-var deleteResults = map[store.DeleteReason]dtnv1.DeleteIfOlderResponse_Result{
-	store.Deleted: dtnv1.DeleteIfOlderResponse_RESULT_DELETED,
-	store.Recent:  dtnv1.DeleteIfOlderResponse_RESULT_RECENT,
-	store.Absent:  dtnv1.DeleteIfOlderResponse_RESULT_ABSENT,
 }
 
 func (s *server) Ping(ctx context.Context, _ *dtnv1.PingRequest) (*dtnv1.PingResponse, error) {
