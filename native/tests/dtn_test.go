@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -110,4 +111,82 @@ func TestTheClientSurvivesTwoNodes(t *testing.T) {
 		t.Errorf("with three nodes down: complete %v, %d unreachable", complete, down)
 	}
 	upload(4, after)
+}
+
+// A track keeps playing, in real time and without a stall, while one node dies
+// and another freezes under it.
+func TestPlaybackSurvivesTwoNodesFailing(t *testing.T) {
+	if os.Getenv("DTN_E2E") == "" {
+		t.Skip("needs the nodes of deploy/cluster.sh; run make e2e")
+	}
+	cluster(t, "up")
+	d := buildDtn(t)
+	song := filepath.Join(d.dir, "song.wav")
+	run := time.Now().UnixNano()
+	source := fmt.Sprintf("sine=frequency=%d.%06d:duration=40", 200+run%800, run/800%1_000_000)
+	if out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", source, song).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	id := d.run(0, "upload", song, "--title", fmt.Sprintf("play%d", run), "--artist", "e2e", "--license", "CC0-1.0")
+
+	members, err := filepath.Abs("../deploy/members.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	play := exec.Command(d.bin, "play", id, "--headless", "--json")
+	play.Dir = d.dir
+	play.Env = append(os.Environ(), "DTN_MEMBERS_FILE="+members)
+	out, err := play.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var errOut strings.Builder
+	play.Stderr = &errOut
+	if err := play.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		play.Process.Kill()
+		exec.Command("docker", "unpause", "dtn-store-3").Run()
+		exec.Command("../deploy/cluster.sh", "start", "store-1").Run()
+	})
+
+	var summary struct {
+		Outcome           string         `json:"outcome"`
+		Stalls            int            `json:"stalls"`
+		SourceSwitches    int            `json:"source_switches"`
+		SegmentsDelivered int            `json:"segments_delivered"`
+		SegmentsTotal     int            `json:"segments_total"`
+		SegmentsByStore   map[string]int `json:"segments_by_store"`
+		TimeToStart       float64        `json:"time_to_start"`
+	}
+	lines := bufio.NewScanner(out)
+	for lines.Scan() {
+		var line struct {
+			Event   string
+			Summary json.RawMessage
+		}
+		if err := json.Unmarshal(lines.Bytes(), &line); err != nil {
+			t.Fatalf("%v: %s", err, lines.Text())
+		}
+		if line.Event == "started" {
+			cluster(t, "kill", "store-1")
+			if out, err := exec.Command("docker", "pause", "dtn-store-3").CombinedOutput(); err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+		}
+		if line.Summary != nil {
+			if err := json.Unmarshal(line.Summary, &summary); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := play.Wait(); err != nil {
+		t.Fatalf("%v\n%s", err, errOut.String())
+	}
+	t.Logf("%+v", summary)
+	if summary.Outcome != "finished" || summary.Stalls != 0 || summary.SourceSwitches == 0 ||
+		summary.SegmentsDelivered != summary.SegmentsTotal || summary.SegmentsTotal < 20 {
+		t.Errorf("%+v", summary)
+	}
 }

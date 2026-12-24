@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/media"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
 
@@ -288,4 +290,95 @@ func TestTheHistoryHasEveryInvocationAndItsOutcome(t *testing.T) {
 	if got[1].Result.(map[string]any)["track_id"] != id || got[5].Error != "NotFound" {
 		t.Errorf("outcomes %+v and %+v", got[1], got[5])
 	}
+}
+
+func realTrack(t *testing.T) (world, string) {
+	t.Helper()
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("needs ffmpeg")
+	}
+	path := filepath.Join(t.TempDir(), "tone.flac")
+	if out, err := exec.Command("ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=duration=40", path).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	w := setup(t, nil)
+	tools := media.Tools{FFmpeg: "ffmpeg"}
+	w.encode = func(ctx context.Context, p string) (media.Encoded, error) {
+		return tools.Encode(ctx, p, media.Settings{SegmentSeconds: 2, Bitrate: "128k"})
+	}
+	return w, w.mustUpload(t, path, "Tone")
+}
+
+// E1 in small: the stores die and hang while a track plays.
+func TestPlaybackSurvivesTwoStoresFailingWhileItPlays(t *testing.T) {
+	t.Parallel()
+	w, id := realTrack(t)
+	p, err := w.OpenPlayback(t.Context(), id, &playback.Headless{Speed: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	received := 0
+	p.Subscribe(func(e playback.Event) {
+		if e.Kind != "segment_received" {
+			return
+		}
+		switch received++; received {
+		case 3:
+			w.stores.Stop("store-1")
+		case 6:
+			w.stores.Freeze("store-2")
+		}
+	})
+	p.Start()
+	s := p.Wait()
+	if s.Outcome != "finished" || s.Stalls != 0 || s.SegmentsDelivered != s.SegmentsTotal || !s.WithdrawalChecked {
+		t.Fatalf("%+v", s)
+	}
+	if s.SourceSwitches == 0 {
+		t.Error("two stores failed and no source changed")
+	}
+	if !strings.Contains(w.history.String(), `"operation":"play","result":{"track_id":"`+id) {
+		t.Error("the history does not have the outcome")
+	}
+}
+
+func TestPlayingNeedsATrackThatIsNotWithdrawn(t *testing.T) {
+	t.Parallel()
+	w, id := realTrack(t)
+	_, err := w.OpenPlayback(t.Context(), "nonsense", nil)
+	wantClass(t, err, dtnerr.ClassInvalid)
+	_, err = w.OpenPlayback(t.Context(), ids.Of([]byte("none")), nil)
+	wantClass(t, err, dtnerr.ClassNotFound)
+	if err := w.Withdraw(t.Context(), id, "typo", true); err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.OpenPlayback(t.Context(), id, nil)
+	wantClass(t, err, dtnerr.ClassNotFound)
+	if e := err.(*dtnerr.Error); !e.Withdrawn || !strings.Contains(e.Message, "typo") {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestWithThreeStoresDownItPlaysWhatItCannotCheck(t *testing.T) {
+	t.Parallel()
+	w, id := realTrack(t)
+	// Every object of this track has a copy outside some pair, not outside
+	// every three: play it only if the manifest survives.
+	manifestHolders := w.stores.Holders(id)
+	var down []string
+	for _, name := range []string{"store-1", "store-2", "store-3", "store-4", "store-5"} {
+		if name != manifestHolders[0] && len(down) < 3 {
+			down = append(down, name)
+		}
+	}
+	w.stores.Stop(down...)
+	p, err := w.OpenPlayback(t.Context(), id, &playback.Headless{Speed: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Summary().WithdrawalChecked {
+		t.Error("it claims to have checked with three stores down")
+	}
+	p.Stop()
+	p.Wait()
 }

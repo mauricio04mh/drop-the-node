@@ -30,6 +30,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/media"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 )
 
 // Track is one search result. Duration is in seconds.
@@ -399,6 +400,65 @@ func (c *Client) withdraw(ctx context.Context, opID, trackID, reason string, onl
 		t.Original = ""
 	}
 	return true, c.cluster.PutEverywhere(ctx, opID, cluster.Bytes(objects.EncodeTombstone(t)))
+}
+
+// ---------------------------------------------------------------------------
+// Play
+
+// OpenPlayback prepares the playback of a track; Start makes it go. Before
+// anything sounds it fetches the manifest and looks for tombstones: NotFound if
+// the track does not exist or was withdrawn, Unavailable if the manifest cannot
+// be fetched. If too many stores are unreachable to rule out a withdrawal, the
+// session still plays and says so in withdrawal_checked.
+func (c *Client) OpenPlayback(ctx context.Context, trackID string, output playback.Output) (*playback.Session, error) {
+	started := time.Now()
+	opID := NewOpID()
+	args := map[string]string{"track_id": trackID}
+	c.history.add(record{Event: "invoke", OpID: opID, Operation: "play", Args: args})
+	c.log.Info("operation", "op_id", opID, "operation", "play", "args", args)
+
+	ctx, cancel := context.WithTimeout(ctx, c.cfg.GiveUp)
+	defer cancel()
+	m, conclusive, err := c.openTrack(ctx, opID, trackID)
+	if err != nil {
+		var e *dtnerr.Error
+		if !errors.As(err, &e) {
+			e = dtnerr.Unavailable("%v", err)
+		}
+		c.history.add(record{Event: "complete", OpID: opID, Operation: "play", Error: string(e.Class), Withdrawn: e.Withdrawn})
+		c.log.Info("operation failed", "op_id", opID, "operation", "play", "error", e.Message)
+		return nil, e.WithOp(opID)
+	}
+	return playback.New(playback.Config{
+		Buffer: c.cfg.Buffer, Preroll: c.cfg.Preroll, GiveUp: c.cfg.GiveUp, ReadAttempt: c.cfg.ReadAttempt,
+		RetryFirst: c.cfg.RetryFirst, RetryMax: c.cfg.RetryMax, Resume: c.cfg.Resume, FFmpeg: c.cfg.FFmpeg,
+	}, playback.Options{
+		Source: c.cluster, TrackID: trackID, Manifest: m, OpID: opID, WithdrawalChecked: conclusive,
+		Output: output, Log: c.log, Started: started,
+		OnEnd: func(s playback.Summary) {
+			c.history.add(record{Event: "complete", OpID: opID, Operation: "play", Result: s, Error: s.Error})
+		},
+	}), nil
+}
+
+func (c *Client) openTrack(ctx context.Context, opID, trackID string) (objects.Manifest, bool, error) {
+	if err := ids.Require(trackID); err != nil {
+		return objects.Manifest{}, false, err
+	}
+	m, err := c.manifest(ctx, opID, trackID)
+	if err != nil {
+		return m, false, err
+	}
+	found, conclusive, err := c.tombstones(ctx, opID, trackID, m.Original)
+	if err != nil {
+		return m, false, err
+	}
+	if len(found) > 0 {
+		e := dtnerr.NotFound("track %s was withdrawn: %s", trackID, found[0].Reason)
+		e.Withdrawn = true
+		return m, false, e
+	}
+	return m, conclusive, nil
 }
 
 // ---------------------------------------------------------------------------

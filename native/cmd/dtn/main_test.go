@@ -137,7 +137,9 @@ func TestExitCodesTellTheErrorsApart(t *testing.T) {
 	w.dtn(2, "withdraw", never, "--reason", " ")
 	w.dtn(2, "upload", "/no/such/file", "--title", "t", "--artist", "a", "--license", "CC0-1.0")
 	w.dtn(2, "search", strings.Repeat("x", 201))
-	w.dtn(1, "play", never)
+	w.dtn(3, "play", never, "--headless")
+	w.dtn(2, "play", "nonsense", "--headless")
+	w.dtn(4, "play", never)
 
 	_, errOut := w.dtn(3, "--json", "withdraw", never, "--reason", "x")
 	var e struct{ Error, Message, Op_id string }
