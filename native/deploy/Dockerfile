@@ -7,7 +7,12 @@ COPY . .
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/...
 
-FROM alpine:3.22
+# The tools that break the network of a node. They run in a container of their
+# own that enters it, so nodes need no privileges and do not carry them.
+FROM alpine:3.22 AS faults
+RUN apk add --no-cache nftables iproute2-tc
+
+FROM alpine:3.22 AS node
 RUN adduser -D -u 10001 dtn && install -d -o dtn /data
 COPY --from=build /out/ /usr/local/bin/
 USER dtn
