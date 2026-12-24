@@ -12,4 +12,4 @@ RUN adduser -D -u 10001 dtn && install -d -o dtn /data
 COPY --from=build /out/ /usr/local/bin/
 USER dtn
 VOLUME /data
-ENTRYPOINT ["dtn-store"]
+ENTRYPOINT ["dtn-node"]

@@ -133,7 +133,7 @@ func (x InventoryItem_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use InventoryItem_Kind.Descriptor instead.
 func (InventoryItem_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{10, 0}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{14, 0}
 }
 
 type PutRequest struct {
@@ -633,6 +633,311 @@ func (x *PingResponse) GetProtocol() int32 {
 	return 0
 }
 
+type StatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatsRequest) Reset() {
+	*x = StatsRequest{}
+	mi := &file_dtn_v1_store_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsRequest) ProtoMessage() {}
+
+func (x *StatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_dtn_v1_store_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsRequest.ProtoReflect.Descriptor instead.
+func (*StatsRequest) Descriptor() ([]byte, []int) {
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{10}
+}
+
+type StatsResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Store              string                 `protobuf:"bytes,1,opt,name=store,proto3" json:"store,omitempty"`
+	Incarnation        uint64                 `protobuf:"varint,2,opt,name=incarnation,proto3" json:"incarnation,omitempty"`
+	UptimeMs           int64                  `protobuf:"varint,3,opt,name=uptime_ms,json=uptimeMs,proto3" json:"uptime_ms,omitempty"`
+	Objects            int64                  `protobuf:"varint,4,opt,name=objects,proto3" json:"objects,omitempty"`
+	Bytes              int64                  `protobuf:"varint,5,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	InFlight           int32                  `protobuf:"varint,6,opt,name=in_flight,json=inFlight,proto3" json:"in_flight,omitempty"`
+	InBackground       int32                  `protobuf:"varint,7,opt,name=in_background,json=inBackground,proto3" json:"in_background,omitempty"`
+	RejectedForeground int64                  `protobuf:"varint,8,opt,name=rejected_foreground,json=rejectedForeground,proto3" json:"rejected_foreground,omitempty"`
+	RejectedBackground int64                  `protobuf:"varint,9,opt,name=rejected_background,json=rejectedBackground,proto3" json:"rejected_background,omitempty"`
+	Calls              map[string]*CallStats  `protobuf:"bytes,10,rep,name=calls,proto3" json:"calls,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // by kind of request
+	Repair             *RepairStats           `protobuf:"bytes,11,opt,name=repair,proto3" json:"repair,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StatsResponse) Reset() {
+	*x = StatsResponse{}
+	mi := &file_dtn_v1_store_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatsResponse) ProtoMessage() {}
+
+func (x *StatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_dtn_v1_store_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatsResponse.ProtoReflect.Descriptor instead.
+func (*StatsResponse) Descriptor() ([]byte, []int) {
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StatsResponse) GetStore() string {
+	if x != nil {
+		return x.Store
+	}
+	return ""
+}
+
+func (x *StatsResponse) GetIncarnation() uint64 {
+	if x != nil {
+		return x.Incarnation
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetUptimeMs() int64 {
+	if x != nil {
+		return x.UptimeMs
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetObjects() int64 {
+	if x != nil {
+		return x.Objects
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetInFlight() int32 {
+	if x != nil {
+		return x.InFlight
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetInBackground() int32 {
+	if x != nil {
+		return x.InBackground
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetRejectedForeground() int64 {
+	if x != nil {
+		return x.RejectedForeground
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetRejectedBackground() int64 {
+	if x != nil {
+		return x.RejectedBackground
+	}
+	return 0
+}
+
+func (x *StatsResponse) GetCalls() map[string]*CallStats {
+	if x != nil {
+		return x.Calls
+	}
+	return nil
+}
+
+func (x *StatsResponse) GetRepair() *RepairStats {
+	if x != nil {
+		return x.Repair
+	}
+	return nil
+}
+
+type CallStats struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Results map[string]int64       `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"` // "ok", or the class of the error
+	// Bucket i counts latencies up to 0.25 ms * 2^i; the last one, the rest.
+	Latency       []int64 `protobuf:"varint,2,rep,packed,name=latency,proto3" json:"latency,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallStats) Reset() {
+	*x = CallStats{}
+	mi := &file_dtn_v1_store_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallStats) ProtoMessage() {}
+
+func (x *CallStats) ProtoReflect() protoreflect.Message {
+	mi := &file_dtn_v1_store_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallStats.ProtoReflect.Descriptor instead.
+func (*CallStats) Descriptor() ([]byte, []int) {
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *CallStats) GetResults() map[string]int64 {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *CallStats) GetLatency() []int64 {
+	if x != nil {
+		return x.Latency
+	}
+	return nil
+}
+
+type RepairStats struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rounds        int64                  `protobuf:"varint,1,opt,name=rounds,proto3" json:"rounds,omitempty"`
+	Copied        int64                  `protobuf:"varint,2,opt,name=copied,proto3" json:"copied,omitempty"`
+	CopiedBytes   int64                  `protobuf:"varint,3,opt,name=copied_bytes,json=copiedBytes,proto3" json:"copied_bytes,omitempty"`
+	Failed        int64                  `protobuf:"varint,4,opt,name=failed,proto3" json:"failed,omitempty"`
+	Unused        int64                  `protobuf:"varint,5,opt,name=unused,proto3" json:"unused,omitempty"`
+	Extra         int64                  `protobuf:"varint,6,opt,name=extra,proto3" json:"extra,omitempty"`
+	Pending       int64                  `protobuf:"varint,7,opt,name=pending,proto3" json:"pending,omitempty"` // copies the last round could not make
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RepairStats) Reset() {
+	*x = RepairStats{}
+	mi := &file_dtn_v1_store_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepairStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepairStats) ProtoMessage() {}
+
+func (x *RepairStats) ProtoReflect() protoreflect.Message {
+	mi := &file_dtn_v1_store_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepairStats.ProtoReflect.Descriptor instead.
+func (*RepairStats) Descriptor() ([]byte, []int) {
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RepairStats) GetRounds() int64 {
+	if x != nil {
+		return x.Rounds
+	}
+	return 0
+}
+
+func (x *RepairStats) GetCopied() int64 {
+	if x != nil {
+		return x.Copied
+	}
+	return 0
+}
+
+func (x *RepairStats) GetCopiedBytes() int64 {
+	if x != nil {
+		return x.CopiedBytes
+	}
+	return 0
+}
+
+func (x *RepairStats) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *RepairStats) GetUnused() int64 {
+	if x != nil {
+		return x.Unused
+	}
+	return 0
+}
+
+func (x *RepairStats) GetExtra() int64 {
+	if x != nil {
+		return x.Extra
+	}
+	return 0
+}
+
+func (x *RepairStats) GetPending() int64 {
+	if x != nil {
+		return x.Pending
+	}
+	return 0
+}
+
 type InventoryItem struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -645,7 +950,7 @@ type InventoryItem struct {
 
 func (x *InventoryItem) Reset() {
 	*x = InventoryItem{}
-	mi := &file_dtn_v1_store_proto_msgTypes[10]
+	mi := &file_dtn_v1_store_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +962,7 @@ func (x *InventoryItem) String() string {
 func (*InventoryItem) ProtoMessage() {}
 
 func (x *InventoryItem) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[10]
+	mi := &file_dtn_v1_store_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +975,7 @@ func (x *InventoryItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryItem.ProtoReflect.Descriptor instead.
 func (*InventoryItem) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{10}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *InventoryItem) GetId() string {
@@ -711,7 +1016,7 @@ type Tombstoned struct {
 
 func (x *Tombstoned) Reset() {
 	*x = Tombstoned{}
-	mi := &file_dtn_v1_store_proto_msgTypes[11]
+	mi := &file_dtn_v1_store_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +1028,7 @@ func (x *Tombstoned) String() string {
 func (*Tombstoned) ProtoMessage() {}
 
 func (x *Tombstoned) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[11]
+	mi := &file_dtn_v1_store_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +1041,7 @@ func (x *Tombstoned) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Tombstoned.ProtoReflect.Descriptor instead.
 func (*Tombstoned) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{11}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Tombstoned) GetTrackId() string {
@@ -761,7 +1066,7 @@ type InventoryRequest struct {
 
 func (x *InventoryRequest) Reset() {
 	*x = InventoryRequest{}
-	mi := &file_dtn_v1_store_proto_msgTypes[12]
+	mi := &file_dtn_v1_store_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -773,7 +1078,7 @@ func (x *InventoryRequest) String() string {
 func (*InventoryRequest) ProtoMessage() {}
 
 func (x *InventoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[12]
+	mi := &file_dtn_v1_store_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -786,7 +1091,7 @@ func (x *InventoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryRequest.ProtoReflect.Descriptor instead.
 func (*InventoryRequest) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{12}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{16}
 }
 
 type InventoryResponse struct {
@@ -798,7 +1103,7 @@ type InventoryResponse struct {
 
 func (x *InventoryResponse) Reset() {
 	*x = InventoryResponse{}
-	mi := &file_dtn_v1_store_proto_msgTypes[13]
+	mi := &file_dtn_v1_store_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +1115,7 @@ func (x *InventoryResponse) String() string {
 func (*InventoryResponse) ProtoMessage() {}
 
 func (x *InventoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[13]
+	mi := &file_dtn_v1_store_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +1128,7 @@ func (x *InventoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InventoryResponse.ProtoReflect.Descriptor instead.
 func (*InventoryResponse) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{13}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *InventoryResponse) GetItems() []*InventoryItem {
@@ -842,7 +1147,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_dtn_v1_store_proto_msgTypes[14]
+	mi := &file_dtn_v1_store_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +1159,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[14]
+	mi := &file_dtn_v1_store_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +1172,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{14}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -887,7 +1192,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_dtn_v1_store_proto_msgTypes[15]
+	mi := &file_dtn_v1_store_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -899,7 +1204,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[15]
+	mi := &file_dtn_v1_store_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -912,7 +1217,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{15}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SearchResponse) GetManifests() [][]byte {
@@ -937,7 +1242,7 @@ type SurveyRequest struct {
 
 func (x *SurveyRequest) Reset() {
 	*x = SurveyRequest{}
-	mi := &file_dtn_v1_store_proto_msgTypes[16]
+	mi := &file_dtn_v1_store_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +1254,7 @@ func (x *SurveyRequest) String() string {
 func (*SurveyRequest) ProtoMessage() {}
 
 func (x *SurveyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[16]
+	mi := &file_dtn_v1_store_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +1267,7 @@ func (x *SurveyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurveyRequest.ProtoReflect.Descriptor instead.
 func (*SurveyRequest) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{16}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{20}
 }
 
 type SurveyResponse struct {
@@ -976,7 +1281,7 @@ type SurveyResponse struct {
 
 func (x *SurveyResponse) Reset() {
 	*x = SurveyResponse{}
-	mi := &file_dtn_v1_store_proto_msgTypes[17]
+	mi := &file_dtn_v1_store_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -988,7 +1293,7 @@ func (x *SurveyResponse) String() string {
 func (*SurveyResponse) ProtoMessage() {}
 
 func (x *SurveyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[17]
+	mi := &file_dtn_v1_store_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1001,7 +1306,7 @@ func (x *SurveyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurveyResponse.ProtoReflect.Descriptor instead.
 func (*SurveyResponse) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{17}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SurveyResponse) GetItems() []*InventoryItem {
@@ -1040,7 +1345,7 @@ type ErrorDetail struct {
 
 func (x *ErrorDetail) Reset() {
 	*x = ErrorDetail{}
-	mi := &file_dtn_v1_store_proto_msgTypes[18]
+	mi := &file_dtn_v1_store_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1052,7 +1357,7 @@ func (x *ErrorDetail) String() string {
 func (*ErrorDetail) ProtoMessage() {}
 
 func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_dtn_v1_store_proto_msgTypes[18]
+	mi := &file_dtn_v1_store_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1065,7 +1370,7 @@ func (x *ErrorDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorDetail.ProtoReflect.Descriptor instead.
 func (*ErrorDetail) Descriptor() ([]byte, []int) {
-	return file_dtn_v1_store_proto_rawDescGZIP(), []int{18}
+	return file_dtn_v1_store_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ErrorDetail) GetClass() string {
@@ -1144,7 +1449,39 @@ const file_dtn_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"num_stores\x18\x04 \x01(\x05R\tnumStores\x12\x1a\n" +
 	"\breplicas\x18\x05 \x01(\x05R\breplicas\x12\x1a\n" +
-	"\bprotocol\x18\x06 \x01(\x05R\bprotocol\"\xd0\x01\n" +
+	"\bprotocol\x18\x06 \x01(\x05R\bprotocol\"\x0e\n" +
+	"\fStatsRequest\"\xea\x03\n" +
+	"\rStatsResponse\x12\x14\n" +
+	"\x05store\x18\x01 \x01(\tR\x05store\x12 \n" +
+	"\vincarnation\x18\x02 \x01(\x04R\vincarnation\x12\x1b\n" +
+	"\tuptime_ms\x18\x03 \x01(\x03R\buptimeMs\x12\x18\n" +
+	"\aobjects\x18\x04 \x01(\x03R\aobjects\x12\x14\n" +
+	"\x05bytes\x18\x05 \x01(\x03R\x05bytes\x12\x1b\n" +
+	"\tin_flight\x18\x06 \x01(\x05R\binFlight\x12#\n" +
+	"\rin_background\x18\a \x01(\x05R\finBackground\x12/\n" +
+	"\x13rejected_foreground\x18\b \x01(\x03R\x12rejectedForeground\x12/\n" +
+	"\x13rejected_background\x18\t \x01(\x03R\x12rejectedBackground\x126\n" +
+	"\x05calls\x18\n" +
+	" \x03(\v2 .dtn.v1.StatsResponse.CallsEntryR\x05calls\x12+\n" +
+	"\x06repair\x18\v \x01(\v2\x13.dtn.v1.RepairStatsR\x06repair\x1aK\n" +
+	"\n" +
+	"CallsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12'\n" +
+	"\x05value\x18\x02 \x01(\v2\x11.dtn.v1.CallStatsR\x05value:\x028\x01\"\x9b\x01\n" +
+	"\tCallStats\x128\n" +
+	"\aresults\x18\x01 \x03(\v2\x1e.dtn.v1.CallStats.ResultsEntryR\aresults\x12\x18\n" +
+	"\alatency\x18\x02 \x03(\x03R\alatency\x1a:\n" +
+	"\fResultsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x03R\x05value:\x028\x01\"\xc0\x01\n" +
+	"\vRepairStats\x12\x16\n" +
+	"\x06rounds\x18\x01 \x01(\x03R\x06rounds\x12\x16\n" +
+	"\x06copied\x18\x02 \x01(\x03R\x06copied\x12!\n" +
+	"\fcopied_bytes\x18\x03 \x01(\x03R\vcopiedBytes\x12\x16\n" +
+	"\x06failed\x18\x04 \x01(\x03R\x06failed\x12\x16\n" +
+	"\x06unused\x18\x05 \x01(\x03R\x06unused\x12\x14\n" +
+	"\x05extra\x18\x06 \x01(\x03R\x05extra\x12\x18\n" +
+	"\apending\x18\a \x01(\x03R\apending\"\xd0\x01\n" +
 	"\rInventoryItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05bytes\x18\x02 \x01(\x03R\x05bytes\x12\x15\n" +
@@ -1181,14 +1518,15 @@ const file_dtn_v1_store_proto_rawDesc = "" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x13\n" +
 	"\x05op_id\x18\x03 \x01(\tR\x04opId\x12\x1c\n" +
 	"\twithdrawn\x18\x04 \x01(\bR\twithdrawn\x12\x1c\n" +
-	"\tsaturated\x18\x05 \x01(\bR\tsaturated2\xf2\x03\n" +
+	"\tsaturated\x18\x05 \x01(\bR\tsaturated2\xa8\x04\n" +
 	"\fStoreService\x120\n" +
 	"\x03Put\x12\x12.dtn.v1.PutRequest\x1a\x13.dtn.v1.PutResponse(\x01\x120\n" +
 	"\x03Get\x12\x12.dtn.v1.GetRequest\x1a\x13.dtn.v1.GetResponse0\x01\x12C\n" +
 	"\n" +
 	"Tombstones\x12\x19.dtn.v1.TombstonesRequest\x1a\x1a.dtn.v1.TombstonesResponse\x12L\n" +
 	"\rDeleteIfOlder\x12\x1c.dtn.v1.DeleteIfOlderRequest\x1a\x1d.dtn.v1.DeleteIfOlderResponse\x121\n" +
-	"\x04Ping\x12\x13.dtn.v1.PingRequest\x1a\x14.dtn.v1.PingResponse\x12B\n" +
+	"\x04Ping\x12\x13.dtn.v1.PingRequest\x1a\x14.dtn.v1.PingResponse\x124\n" +
+	"\x05Stats\x12\x14.dtn.v1.StatsRequest\x1a\x15.dtn.v1.StatsResponse\x12B\n" +
 	"\tInventory\x12\x18.dtn.v1.InventoryRequest\x1a\x19.dtn.v1.InventoryResponse0\x01\x129\n" +
 	"\x06Search\x12\x15.dtn.v1.SearchRequest\x1a\x16.dtn.v1.SearchResponse0\x01\x129\n" +
 	"\x06Survey\x12\x15.dtn.v1.SurveyRequest\x1a\x16.dtn.v1.SurveyResponse0\x01BGZEgithub.com/mauricio04mh/drop-the-node/native/internal/rpc/dtnv1;dtnv1b\x06proto3"
@@ -1206,7 +1544,7 @@ func file_dtn_v1_store_proto_rawDescGZIP() []byte {
 }
 
 var file_dtn_v1_store_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_dtn_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_dtn_v1_store_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_dtn_v1_store_proto_goTypes = []any{
 	(DeleteIfOlderResponse_Result)(0), // 0: dtn.v1.DeleteIfOlderResponse.Result
 	(InventoryItem_Kind)(0),           // 1: dtn.v1.InventoryItem.Kind
@@ -1220,44 +1558,56 @@ var file_dtn_v1_store_proto_goTypes = []any{
 	(*DeleteIfOlderResponse)(nil),     // 9: dtn.v1.DeleteIfOlderResponse
 	(*PingRequest)(nil),               // 10: dtn.v1.PingRequest
 	(*PingResponse)(nil),              // 11: dtn.v1.PingResponse
-	(*InventoryItem)(nil),             // 12: dtn.v1.InventoryItem
-	(*Tombstoned)(nil),                // 13: dtn.v1.Tombstoned
-	(*InventoryRequest)(nil),          // 14: dtn.v1.InventoryRequest
-	(*InventoryResponse)(nil),         // 15: dtn.v1.InventoryResponse
-	(*SearchRequest)(nil),             // 16: dtn.v1.SearchRequest
-	(*SearchResponse)(nil),            // 17: dtn.v1.SearchResponse
-	(*SurveyRequest)(nil),             // 18: dtn.v1.SurveyRequest
-	(*SurveyResponse)(nil),            // 19: dtn.v1.SurveyResponse
-	(*ErrorDetail)(nil),               // 20: dtn.v1.ErrorDetail
+	(*StatsRequest)(nil),              // 12: dtn.v1.StatsRequest
+	(*StatsResponse)(nil),             // 13: dtn.v1.StatsResponse
+	(*CallStats)(nil),                 // 14: dtn.v1.CallStats
+	(*RepairStats)(nil),               // 15: dtn.v1.RepairStats
+	(*InventoryItem)(nil),             // 16: dtn.v1.InventoryItem
+	(*Tombstoned)(nil),                // 17: dtn.v1.Tombstoned
+	(*InventoryRequest)(nil),          // 18: dtn.v1.InventoryRequest
+	(*InventoryResponse)(nil),         // 19: dtn.v1.InventoryResponse
+	(*SearchRequest)(nil),             // 20: dtn.v1.SearchRequest
+	(*SearchResponse)(nil),            // 21: dtn.v1.SearchResponse
+	(*SurveyRequest)(nil),             // 22: dtn.v1.SurveyRequest
+	(*SurveyResponse)(nil),            // 23: dtn.v1.SurveyResponse
+	(*ErrorDetail)(nil),               // 24: dtn.v1.ErrorDetail
+	nil,                               // 25: dtn.v1.StatsResponse.CallsEntry
+	nil,                               // 26: dtn.v1.CallStats.ResultsEntry
 }
 var file_dtn_v1_store_proto_depIdxs = []int32{
 	0,  // 0: dtn.v1.DeleteIfOlderResponse.result:type_name -> dtn.v1.DeleteIfOlderResponse.Result
-	1,  // 1: dtn.v1.InventoryItem.kind:type_name -> dtn.v1.InventoryItem.Kind
-	12, // 2: dtn.v1.InventoryResponse.items:type_name -> dtn.v1.InventoryItem
-	13, // 3: dtn.v1.SearchResponse.tombstoned:type_name -> dtn.v1.Tombstoned
-	12, // 4: dtn.v1.SurveyResponse.items:type_name -> dtn.v1.InventoryItem
-	13, // 5: dtn.v1.SurveyResponse.tombstoned:type_name -> dtn.v1.Tombstoned
-	2,  // 6: dtn.v1.StoreService.Put:input_type -> dtn.v1.PutRequest
-	4,  // 7: dtn.v1.StoreService.Get:input_type -> dtn.v1.GetRequest
-	6,  // 8: dtn.v1.StoreService.Tombstones:input_type -> dtn.v1.TombstonesRequest
-	8,  // 9: dtn.v1.StoreService.DeleteIfOlder:input_type -> dtn.v1.DeleteIfOlderRequest
-	10, // 10: dtn.v1.StoreService.Ping:input_type -> dtn.v1.PingRequest
-	14, // 11: dtn.v1.StoreService.Inventory:input_type -> dtn.v1.InventoryRequest
-	16, // 12: dtn.v1.StoreService.Search:input_type -> dtn.v1.SearchRequest
-	18, // 13: dtn.v1.StoreService.Survey:input_type -> dtn.v1.SurveyRequest
-	3,  // 14: dtn.v1.StoreService.Put:output_type -> dtn.v1.PutResponse
-	5,  // 15: dtn.v1.StoreService.Get:output_type -> dtn.v1.GetResponse
-	7,  // 16: dtn.v1.StoreService.Tombstones:output_type -> dtn.v1.TombstonesResponse
-	9,  // 17: dtn.v1.StoreService.DeleteIfOlder:output_type -> dtn.v1.DeleteIfOlderResponse
-	11, // 18: dtn.v1.StoreService.Ping:output_type -> dtn.v1.PingResponse
-	15, // 19: dtn.v1.StoreService.Inventory:output_type -> dtn.v1.InventoryResponse
-	17, // 20: dtn.v1.StoreService.Search:output_type -> dtn.v1.SearchResponse
-	19, // 21: dtn.v1.StoreService.Survey:output_type -> dtn.v1.SurveyResponse
-	14, // [14:22] is the sub-list for method output_type
-	6,  // [6:14] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	25, // 1: dtn.v1.StatsResponse.calls:type_name -> dtn.v1.StatsResponse.CallsEntry
+	15, // 2: dtn.v1.StatsResponse.repair:type_name -> dtn.v1.RepairStats
+	26, // 3: dtn.v1.CallStats.results:type_name -> dtn.v1.CallStats.ResultsEntry
+	1,  // 4: dtn.v1.InventoryItem.kind:type_name -> dtn.v1.InventoryItem.Kind
+	16, // 5: dtn.v1.InventoryResponse.items:type_name -> dtn.v1.InventoryItem
+	17, // 6: dtn.v1.SearchResponse.tombstoned:type_name -> dtn.v1.Tombstoned
+	16, // 7: dtn.v1.SurveyResponse.items:type_name -> dtn.v1.InventoryItem
+	17, // 8: dtn.v1.SurveyResponse.tombstoned:type_name -> dtn.v1.Tombstoned
+	14, // 9: dtn.v1.StatsResponse.CallsEntry.value:type_name -> dtn.v1.CallStats
+	2,  // 10: dtn.v1.StoreService.Put:input_type -> dtn.v1.PutRequest
+	4,  // 11: dtn.v1.StoreService.Get:input_type -> dtn.v1.GetRequest
+	6,  // 12: dtn.v1.StoreService.Tombstones:input_type -> dtn.v1.TombstonesRequest
+	8,  // 13: dtn.v1.StoreService.DeleteIfOlder:input_type -> dtn.v1.DeleteIfOlderRequest
+	10, // 14: dtn.v1.StoreService.Ping:input_type -> dtn.v1.PingRequest
+	12, // 15: dtn.v1.StoreService.Stats:input_type -> dtn.v1.StatsRequest
+	18, // 16: dtn.v1.StoreService.Inventory:input_type -> dtn.v1.InventoryRequest
+	20, // 17: dtn.v1.StoreService.Search:input_type -> dtn.v1.SearchRequest
+	22, // 18: dtn.v1.StoreService.Survey:input_type -> dtn.v1.SurveyRequest
+	3,  // 19: dtn.v1.StoreService.Put:output_type -> dtn.v1.PutResponse
+	5,  // 20: dtn.v1.StoreService.Get:output_type -> dtn.v1.GetResponse
+	7,  // 21: dtn.v1.StoreService.Tombstones:output_type -> dtn.v1.TombstonesResponse
+	9,  // 22: dtn.v1.StoreService.DeleteIfOlder:output_type -> dtn.v1.DeleteIfOlderResponse
+	11, // 23: dtn.v1.StoreService.Ping:output_type -> dtn.v1.PingResponse
+	13, // 24: dtn.v1.StoreService.Stats:output_type -> dtn.v1.StatsResponse
+	19, // 25: dtn.v1.StoreService.Inventory:output_type -> dtn.v1.InventoryResponse
+	21, // 26: dtn.v1.StoreService.Search:output_type -> dtn.v1.SearchResponse
+	23, // 27: dtn.v1.StoreService.Survey:output_type -> dtn.v1.SurveyResponse
+	19, // [19:28] is the sub-list for method output_type
+	10, // [10:19] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_dtn_v1_store_proto_init() }
@@ -1271,7 +1621,7 @@ func file_dtn_v1_store_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_dtn_v1_store_proto_rawDesc), len(file_dtn_v1_store_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   19,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

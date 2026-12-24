@@ -32,6 +32,7 @@ type Backend interface {
 	Tombstones(ctx context.Context, p store.Priority, opID, trackID, original string) ([]objects.Tombstone, error)
 	DeleteIfOlder(ctx context.Context, p store.Priority, opID, id string, age time.Duration) (store.DeleteReason, error)
 	Ping(ctx context.Context, opID string) (store.PingInfo, error)
+	Stats(ctx context.Context, opID string) (store.Stats, error)
 }
 
 // NewServer returns a gRPC server for b. The caller gives it a listener.
@@ -217,6 +218,28 @@ func (s *server) Ping(ctx context.Context, _ *dtnv1.PingRequest) (*dtnv1.PingRes
 		Store: info.Store, Incarnation: info.Incarnation, Objects: int64(info.Objects),
 		NumStores: int32(info.NumStores), Replicas: int32(info.Replicas), Protocol: Protocol,
 	}, nil
+}
+
+func (s *server) Stats(ctx context.Context, _ *dtnv1.StatsRequest) (*dtnv1.StatsResponse, error) {
+	st, err := s.backend.Stats(ctx, callOf(ctx).OpID)
+	if err != nil {
+		return nil, err
+	}
+	resp := &dtnv1.StatsResponse{
+		Store: st.Store, Incarnation: st.Incarnation, UptimeMs: st.Uptime.Milliseconds(),
+		Objects: int64(st.Objects), Bytes: st.Bytes,
+		InFlight: int32(st.InFlight), InBackground: int32(st.InBackground),
+		RejectedForeground: st.RejectedForeground, RejectedBackground: st.RejectedBackground,
+		Calls: map[string]*dtnv1.CallStats{},
+		Repair: &dtnv1.RepairStats{
+			Rounds: st.Repair.Rounds, Copied: st.Repair.Copied, CopiedBytes: st.Repair.CopiedBytes, Failed: st.Repair.Failed,
+			Unused: st.Repair.Unused, Extra: st.Repair.Extra, Pending: st.Repair.Pending,
+		},
+	}
+	for call, c := range st.Calls {
+		resp.Calls[call] = &dtnv1.CallStats{Results: c.Results, Latency: c.Latency[:]}
+	}
+	return resp, nil
 }
 
 func (s *server) Inventory(_ *dtnv1.InventoryRequest, stream grpc.ServerStreamingServer[dtnv1.InventoryResponse]) error {

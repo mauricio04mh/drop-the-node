@@ -25,6 +25,9 @@ service StoreService {
   rpc DeleteIfOlder(DeleteIfOlderRequest) returns (DeleteIfOlderResponse);
   // Ping is answered whatever the caller expects, so that it can compare.
   rpc Ping(PingRequest) returns (PingResponse);
+  // Counters since the store started. Like Ping, it is never refused as
+  // saturated.
+  rpc Stats(StatsRequest) returns (StatsResponse);
 
   // These three grow with the number of objects, so they are streamed in
   // batches. The answer is one snapshot, and it is complete only if the stream
@@ -85,6 +88,38 @@ message PingResponse {
   int32 num_stores = 4;
   int32 replicas = 5;
   int32 protocol = 6;
+}
+
+message StatsRequest {}
+
+message StatsResponse {
+  string store = 1;
+  uint64 incarnation = 2;
+  int64 uptime_ms = 3;
+  int64 objects = 4;
+  int64 bytes = 5;
+  int32 in_flight = 6;
+  int32 in_background = 7;
+  int64 rejected_foreground = 8;
+  int64 rejected_background = 9;
+  map<string, CallStats> calls = 10; // by kind of request
+  RepairStats repair = 11;
+}
+
+message CallStats {
+  map<string, int64> results = 1; // "ok", or the class of the error
+  // Bucket i counts latencies up to 0.25 ms * 2^i; the last one, the rest.
+  repeated int64 latency = 2;
+}
+
+message RepairStats {
+  int64 rounds = 1;
+  int64 copied = 2;
+  int64 copied_bytes = 3;
+  int64 failed = 4;
+  int64 unused = 5;
+  int64 extra = 6;
+  int64 pending = 7; // copies the last round could not make
 }
 
 message InventoryItem {

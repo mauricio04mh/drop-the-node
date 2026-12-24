@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -387,5 +388,24 @@ func TestAProxyInTheEnvironmentIsIgnored(t *testing.T) {
 	c, _ := connect(t, openStore(t, io.Discard))
 	if _, err := c.Handshake(within(t, 5*time.Second), call("op")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestStatsTravelWhole(t *testing.T) {
+	st := openStore(t, io.Discard)
+	c, _ := connect(t, st)
+	put(t, c, []byte("data"))
+	st.RecordRepair(store.RepairStats{Rounds: 1, Copied: 2, CopiedBytes: 3, Failed: 4, Unused: 5, Extra: 6, Pending: 7})
+	want, err := st.Stats(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Stats(within(t, 5*time.Second), call("op"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want.Uptime, got.Uptime = 0, 0
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

@@ -140,6 +140,9 @@ func (c *Cluster) Corrupt(name, id string) {
 	}
 }
 
+// Store is the running store called name.
+func (c *Cluster) Store(name string) *store.Store { return c.nodes[name].store }
+
 // Holders lists, sorted, the stores with a copy of id on disk, up or not.
 func (c *Cluster) Holders(id string) []string {
 	var out []string
@@ -224,6 +227,13 @@ func (b *backend) Search(ctx context.Context, p store.Priority, opID, query stri
 		return store.SearchResult{}, err
 	}
 	return b.Store.Search(ctx, p, opID, query)
+}
+
+func (b *backend) Survey(ctx context.Context, p store.Priority, opID string) (store.Survey, error) {
+	if err := b.faults.apply(ctx, "survey"); err != nil {
+		return store.Survey{}, err
+	}
+	return b.Store.Survey(ctx, p, opID)
 }
 
 func (b *backend) Tombstones(ctx context.Context, p store.Priority, opID, trackID, original string) ([]objects.Tombstone, error) {

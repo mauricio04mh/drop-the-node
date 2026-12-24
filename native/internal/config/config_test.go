@@ -32,7 +32,7 @@ func TestStoreDefaultsMatchTheDocumentedParameters(t *testing.T) {
 		c.ScrubInterval != time.Hour || c.GCGrace != 24*time.Hour {
 		t.Fatalf("intervals %+v", c)
 	}
-	if c.TimeoutMin != 200*time.Millisecond || c.TimeoutMax != 2*time.Second || c.MinWriteMBps != 10 {
+	if c.Timeout != 2*time.Second || c.MinWriteMBps != 10 {
 		t.Fatalf("detector %+v", c)
 	}
 }
@@ -105,7 +105,7 @@ func TestStoreRejectsBadValues(t *testing.T) {
 		{"DTN_REPLICAS": "0"},
 		{"DTN_NUM_STORES": "five"},
 		{"DTN_NUM_STORES": "5.0"},
-		{"DTN_TIMEOUT_MIN_MS": "3000"}, // above the maximum
+		{"DTN_TIMEOUT_MAX_MS": "0"},
 		{"DTN_GC_GRACE_SECONDS": "-1"},
 		{"DTN_MIN_WRITE_MBPS": "0"},
 		{"DTN_MIN_WRITE_MBPS": "NaN"},
