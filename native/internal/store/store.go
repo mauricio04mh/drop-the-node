@@ -247,7 +247,7 @@ func (s *Store) recover() error {
 		if err != nil {
 			continue
 		}
-		data, indexed, err := s.readIfIndexed(id)
+		data, indexed, err := readIfIndexed(filepath.Join(s.objectsDir, id))
 		if err != nil {
 			return err
 		}
@@ -266,8 +266,8 @@ func (s *Store) recover() error {
 
 // readIfIndexed reads the whole object only if it may be a manifest or a
 // tombstone: those are JSON and start with "{", audio and originals never do.
-func (s *Store) readIfIndexed(id string) ([]byte, bool, error) {
-	f, err := os.Open(filepath.Join(s.objectsDir, id))
+func readIfIndexed(path string) ([]byte, bool, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, false, err
 	}
@@ -276,7 +276,7 @@ func (s *Store) readIfIndexed(id string) ([]byte, bool, error) {
 	if n, _ := f.Read(first); n == 0 || first[0] != '{' {
 		return nil, false, nil
 	}
-	data, err := os.ReadFile(f.Name())
+	data, err := os.ReadFile(path)
 	return data, true, err
 }
 
@@ -371,29 +371,52 @@ const (
 // Put stores data under id. Writing an object that exists is idempotent and
 // renews its age.
 func (s *Store) Put(ctx context.Context, p Priority, opID, id string, data []byte) (Stored, error) {
-	return s.PutFrom(ctx, p, opID, id, bytes.NewReader(data))
+	return s.PutFrom(ctx, p, opID, id, bytes.NewReader(data), nil)
 }
 
 // PutFrom is Put for an object that arrives in parts. It goes to a temporary
 // file as it arrives and gets its name only if its hash is id, so an object of
 // any size takes little memory. If the store already has a valid copy, it
-// returns without reading src.
-func (s *Store) PutFrom(ctx context.Context, p Priority, opID, id string, src io.Reader) (Stored, error) {
+// returns without reading src. What kind of object it is shows only in its
+// bytes, so may, if not nil, is asked once they are here and before they have
+// any effect: its error is the outcome.
+func (s *Store) PutFrom(ctx context.Context, p Priority, opID, id string, src io.Reader, may func(Kind) error) (Stored, error) {
 	var stored Stored
 	err := s.run(ctx, p, "put", opID, id, func() error {
 		if err := ids.Require(id); err != nil {
 			return err
+		}
+		if may == nil {
+			may = func(Kind) error { return nil }
+		}
+		s.mu.Lock()
+		_, have := s.entries[id]
+		kind := s.kindLocked(id)
+		s.mu.Unlock()
+		if have {
+			if err := may(kind); err != nil {
+				return err
+			}
 		}
 		if s.renewIfValid(id) {
 			stored = StoredExisting
 			return nil
 		}
 		in := &incoming{src: src, hash: sha256.New(), max: s.cfg.MaxObjectBytes}
-		if err := writeAtomically(s.tmpDir, s.objectsDir, id, in, func() error {
+		var decoded objects.Decoded
+		if err := writeAtomically(s.tmpDir, s.objectsDir, id, in, func(tmp string) error {
 			if in.hex() != id {
 				return dtnerr.Invalid("data does not match its id")
 			}
-			return nil
+			// Outside the lock: parsing may be slow.
+			data, indexed, err := readIfIndexed(tmp)
+			if err != nil {
+				return err
+			}
+			if indexed {
+				decoded = objects.DecodeObject(data)
+			}
+			return may(kindOf(decoded))
 		}); err != nil {
 			var de *dtnerr.Error
 			switch {
@@ -403,11 +426,6 @@ func (s *Store) PutFrom(ctx context.Context, p Priority, opID, id string, src io
 				return dtnerr.Unavailable("the object did not arrive whole: %v", in.err)
 			}
 			return dtnerr.Unavailable("disk error: %v", err)
-		}
-		// Outside the lock: parsing may be slow.
-		var decoded objects.Decoded
-		if data, indexed, err := s.readIfIndexed(id); err == nil && indexed {
-			decoded = objects.DecodeObject(data)
 		}
 		s.mu.Lock()
 		s.entries[id] = &entry{size: in.n, written: s.cfg.Now()}
@@ -784,6 +802,16 @@ func (s *Store) tombstonedLocked() []Tombstoned {
 	return out
 }
 
+func kindOf(d objects.Decoded) Kind {
+	switch {
+	case d.Manifest != nil:
+		return KindManifest
+	case d.Tombstone != nil:
+		return KindTombstone
+	}
+	return KindData
+}
+
 func (s *Store) kindLocked(id string) Kind {
 	if _, ok := s.manifests[id]; ok {
 		return KindManifest
@@ -852,15 +880,16 @@ func (s *Store) quarantineFile(id string) {
 // writeAtomically writes src to a temporary file, forces it to disk, renames it
 // into place and forces the directory. A crash at any point leaves either no
 // file or the complete one, never a partial file under the object's name. If
-// check is not nil it runs before the rename and can refuse the file.
-func writeAtomically(tmpDir, dir, name string, src io.Reader, check func() error) error {
+// check is not nil it runs on the temporary file before the rename and can
+// refuse it.
+func writeAtomically(tmpDir, dir, name string, src io.Reader, check func(tmp string) error) error {
 	f, err := os.CreateTemp(tmpDir, name[:min(16, len(name))]+".")
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
 	if _, err = io.Copy(f, src); err == nil && check != nil {
-		err = check()
+		err = check(tmp)
 	}
 	if err == nil {
 		err = f.Sync()

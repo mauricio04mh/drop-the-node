@@ -108,6 +108,7 @@ func (d dtnCommand) song(conns map[string]*rpc.Conn, title string) song {
 // heals and everything has to agree again.
 func TestAPartitionAndItsReconciliation(t *testing.T) {
 	conns, names := disposable(t, quick)
+	readers, _ := connectAs(t, "listener")
 	d := buildDtn(t)
 
 	// Two songs that a pair of stores can play by itself.
@@ -175,7 +176,7 @@ func TestAPartitionAndItsReconciliation(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
 		defer cancel()
 		for _, name := range names {
-			ts, err := conns[name].Tombstones(ctx, rpc.Call{OpID: "e2e-tombstones", Attempt: 1}, withdrawn.id, withdrawn.original)
+			ts, err := readers[name].Tombstones(ctx, rpc.Call{OpID: "e2e-tombstones", Attempt: 1}, withdrawn.id, withdrawn.original)
 			if err != nil || len(ts) == 0 {
 				return false
 			}
@@ -203,7 +204,7 @@ func TestAPartitionAndItsReconciliation(t *testing.T) {
 		defer cancel()
 		say := 0
 		for _, name := range names {
-			ts, err := conns[name].Tombstones(ctx, rpc.Call{OpID: "e2e-tombstones", Attempt: 1}, doubtful.id, doubtful.original)
+			ts, err := readers[name].Tombstones(ctx, rpc.Call{OpID: "e2e-tombstones", Attempt: 1}, doubtful.id, doubtful.original)
 			if err != nil {
 				return false
 			}

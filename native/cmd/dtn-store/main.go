@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/repair"
@@ -57,10 +58,9 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if cfg.TLS.CA != "" {
-		// Running without the protection that was asked for would be worse
-		// than not running.
-		return &config.Error{Message: "DTN_TLS_* is set, but this version cannot use TLS yet"}
+	creds, err := identity.Load(cfg.TLS)
+	if err != nil {
+		return err
 	}
 	m, err := members.Load(cfg.MembersFile)
 	if err != nil {
@@ -72,6 +72,9 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	address, ok := m.Address(cfg.Name)
 	if !ok {
 		return &config.Error{Message: fmt.Sprintf("DTN_STORE_NAME=%s is not in %s", cfg.Name, cfg.MembersFile)}
+	}
+	if want := (identity.Identity{Role: identity.Store, Name: cfg.Name}); creds.Identity != want {
+		return &config.Error{Message: fmt.Sprintf("DTN_TLS_CERT is for %s, not for %s", creds.Identity, want)}
 	}
 	log := logs.New(out)
 	params := rpc.Params{NumStores: cfg.NumStores, Replicas: cfg.Replicas}
@@ -86,12 +89,12 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	}
 	defer st.Close()
 	log = log.With("node", cfg.Name, "incarnation", st.Incarnation())
-	log.Info("starting", "address", address, "pid", os.Getpid(), "config", cfg.Values())
+	log.Info("starting", "address", address, "pid", os.Getpid(), "certificate_expires", creds.Expires, "config", cfg.Values())
 
-	if err := checkOthers(ctx, m, cfg.Name, params, st.Incarnation(), log); err != nil {
+	if err := checkOthers(ctx, m, cfg.Name, params, creds, st.Incarnation(), log); err != nil {
 		return err
 	}
-	repairer, err := repair.New(st, m, params, repair.Config{
+	repairer, err := repair.New(st, m, params, creds, repair.Config{
 		Interval: cfg.RepairInterval, ProbeInterval: cfg.ProbeInterval, StoreLost: cfg.StoreLost, Grace: cfg.GCGrace,
 		Timeout: cfg.Timeout, MinWriteRate: cfg.MinWriteMBps * 1e6, Parallel: cfg.BackgroundConcurrency,
 	}, log)
@@ -103,7 +106,7 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	server := rpc.NewServer(st, params)
+	server := rpc.NewServer(st, params, creds, log)
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(lis) }()
 	log.Info("serving", "address", address)
@@ -129,7 +132,7 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 // If one disagrees this store does not start: with another S or N it would
 // place objects elsewhere. A store that does not answer cannot be compared;
 // it will do the same check when it starts.
-func checkOthers(ctx context.Context, m members.Members, self string, params rpc.Params, incarnation uint64, log *slog.Logger) error {
+func checkOthers(ctx context.Context, m members.Members, self string, params rpc.Params, creds *identity.Credentials, incarnation uint64, log *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
 	call := rpc.Call{OpID: fmt.Sprintf("start-%s-%d", self, incarnation), Attempt: 1, Priority: store.Background}
@@ -140,7 +143,7 @@ func checkOthers(ctx context.Context, m members.Members, self string, params rpc
 			continue
 		}
 		wg.Go(func() {
-			conn, err := rpc.Dial(other.Name, other.Address, params)
+			conn, err := rpc.Dial(other.Name, other.Address, params, creds)
 			if err != nil {
 				errs[i] = err
 				return
@@ -149,7 +152,10 @@ func checkOthers(ctx context.Context, m members.Members, self string, params rpc
 			info, err := conn.Handshake(ctx, call)
 			var mismatch *rpc.MismatchError
 			switch {
-			case errors.As(err, &mismatch):
+			case errors.As(err, &mismatch) && mismatch.Untrusted:
+				// It is not a member, and that says nothing about this store.
+				log.Warn("peer is not trusted", "peer", other.Name, "error", mismatch.Message)
+			case mismatch != nil:
 				errs[i] = err
 			case err != nil:
 				log.Info("peer did not answer", "peer", other.Name, "error", err.Error())

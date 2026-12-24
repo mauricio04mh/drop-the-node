@@ -6,14 +6,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync/atomic"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
-	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc/dtnv1"
@@ -28,13 +30,18 @@ type Conn struct {
 	params Params
 	cc     *grpc.ClientConn
 	api    dtnv1.StoreServiceClient
+	// untrusted is why the last connection was refused on this side, if the
+	// reason was the certificate of the other end.
+	untrusted *atomic.Pointer[string]
 }
 
-// Dial prepares the connection to the store called name at address, IP:port.
+// Dial prepares the connection of who creds say to the store called name at
+// address, IP:port. Nothing is sent to whoever does not prove to be that store.
 // It does not wait for it: a store that is down gives Unavailable when used.
-func Dial(name, address string, params Params) (*Conn, error) {
+func Dial(name, address string, params Params, creds *identity.Credentials) (*Conn, error) {
+	untrusted := &atomic.Pointer[string]{}
 	cc, err := grpc.NewClient("passthrough:///"+address,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(clientCreds{credentials.NewTLS(creds.Client(name)), untrusted}),
 		grpc.WithNoProxy(),
 		grpc.WithDisableServiceConfig(),
 		// What remains after this is gRPC's transparent retry, which only
@@ -54,7 +61,7 @@ func Dial(name, address string, params Params) (*Conn, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Conn{name: name, params: params, cc: cc, api: dtnv1.NewStoreServiceClient(cc)}, nil
+	return &Conn{name: name, params: params, cc: cc, api: dtnv1.NewStoreServiceClient(cc), untrusted: untrusted}, nil
 }
 
 // Name is the logical name of the store.
@@ -166,27 +173,6 @@ func (c *Conn) Tombstones(ctx context.Context, call Call, trackID, original stri
 	return out, nil
 }
 
-// DeleteIfOlder deletes the store's copy only if it is older than age.
-func (c *Conn) DeleteIfOlder(ctx context.Context, call Call, id string, age time.Duration) (store.DeleteReason, error) {
-	ctx, cancel, err := c.begin(ctx, call)
-	if err != nil {
-		return "", err
-	}
-	defer cancel()
-	// Rounded up: rounding down could delete something slightly too young.
-	ms := (age + time.Millisecond - 1).Milliseconds()
-	resp, err := c.api.DeleteIfOlder(ctx, &dtnv1.DeleteIfOlderRequest{Id: id, AgeMs: ms})
-	if err != nil {
-		return "", c.fail(err, call)
-	}
-	for reason, r := range deleteResults {
-		if r == resp.Result {
-			return reason, nil
-		}
-	}
-	return "", c.nonsense(call, "an unknown deletion result")
-}
-
 // Ping asks the store who it is, without judging the answer.
 func (c *Conn) Ping(ctx context.Context, call Call) (store.PingInfo, error) {
 	info, _, err := c.ping(ctx, call)
@@ -210,10 +196,14 @@ func (c *Conn) ping(ctx context.Context, call Call) (store.PingInfo, int, error)
 }
 
 // Handshake pings the store and returns a *MismatchError if it is not the
-// one the member file says or does not share S, N and the protocol version.
+// one the member file says, by its certificate or its answer, or does not
+// share S, N and the protocol version.
 func (c *Conn) Handshake(ctx context.Context, call Call) (store.PingInfo, error) {
 	info, protocol, err := c.ping(ctx, call)
 	if err != nil {
+		if why := c.untrusted.Load(); why != nil {
+			return info, &MismatchError{Store: c.name, Message: "its certificate is not valid here: " + *why, Untrusted: true}
+		}
 		return info, err
 	}
 	for _, x := range []struct {
@@ -226,7 +216,7 @@ func (c *Conn) Handshake(ctx context.Context, call Call) (store.PingInfo, error)
 		{"N", info.Replicas, c.params.Replicas},
 	} {
 		if x.got != x.want {
-			return info, &MismatchError{c.name, fmt.Sprintf("its %s is %v, expected %v", x.what, x.got, x.want)}
+			return info, &MismatchError{Store: c.name, Message: fmt.Sprintf("its %s is %v, expected %v", x.what, x.got, x.want)}
 		}
 	}
 	return info, nil

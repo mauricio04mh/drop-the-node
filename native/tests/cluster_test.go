@@ -9,11 +9,14 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
@@ -32,15 +35,33 @@ func cluster(t *testing.T, args ...string) string {
 	return string(out)
 }
 
-func connectAll(t *testing.T) (map[string]*rpc.Conn, []string) {
+// credentials are the files cluster.sh made for a name.
+func credentials(t *testing.T, name string) config.TLS {
 	t.Helper()
+	dir, err := filepath.Abs("../deploy/certs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return config.TLS{CA: filepath.Join(dir, "ca.crt"), Cert: filepath.Join(dir, name+".crt"), Key: filepath.Join(dir, name+".key")}
+}
+
+// connectAll connects to every store as one of them, which may look at
+// everything and write anything.
+func connectAll(t *testing.T) (map[string]*rpc.Conn, []string) { return connectAs(t, "store-1") }
+
+func connectAs(t *testing.T, who string) (map[string]*rpc.Conn, []string) {
+	t.Helper()
+	creds, err := identity.Load(credentials(t, who))
+	if err != nil {
+		t.Fatal(err)
+	}
 	m, err := members.Load("../deploy/members.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	conns := map[string]*rpc.Conn{}
 	for _, s := range m.Stores {
-		c, err := rpc.Dial(s.Name, s.Address, rpc.Params{NumStores: len(m.Stores), Replicas: replicas})
+		c, err := rpc.Dial(s.Name, s.Address, rpc.Params{NumStores: len(m.Stores), Replicas: replicas}, creds)
 		if err != nil {
 			t.Fatal(err)
 		}

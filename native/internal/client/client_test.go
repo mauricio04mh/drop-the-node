@@ -15,15 +15,19 @@ import (
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/cluster"
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/media"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
 
+// world has two people: one uploads and the other withdraws.
 type world struct {
 	*Client
+	curator *Client
 	stores  *testcluster.Cluster
 	history *bytes.Buffer
 }
@@ -33,15 +37,23 @@ func setup(t *testing.T, env map[string]string) world {
 	stores := testcluster.New(t)
 	cfg := stores.Config(env)
 	log := slog.New(slog.NewTextHandler(t.Output(), nil))
-	c, _, err := cluster.Connect(t.Context(), cfg, stores.Members, "connect", log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(c.Close)
 	history := &bytes.Buffer{}
-	w := world{New(c, cfg, log, NewHistory(history)), stores, history}
+	shared := NewHistory(history)
+	as := func(role identity.Role) *Client {
+		c, _, err := cluster.Connect(t.Context(), cfg, stores.Members, testcerts.For(t, role, "ana"), "connect", log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(c.Close)
+		return New(c, cfg, log, shared)
+	}
+	w := world{as(identity.Uploader), as(identity.Curator), stores, history}
 	w.encode = fakeEncoder
 	return w
+}
+
+func (w world) Withdraw(ctx context.Context, trackID, reason string, onlyTrack bool) error {
+	return w.curator.Withdraw(ctx, trackID, reason, onlyTrack)
 }
 
 // fakeEncoder is a deterministic stand-in for ffmpeg: the file, plus silence twice.

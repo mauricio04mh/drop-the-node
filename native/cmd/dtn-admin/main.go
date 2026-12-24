@@ -6,7 +6,7 @@
 //
 // status and stats exit with 0 if every store answers and matches, with 4 if
 // any does not answer, and with 2 if any does not match or the configuration
-// is wrong. trace reads the logs of nodes and clients, all together, from FILE
+// is wrong. stats needs a certificate with the role admin. trace reads the logs of nodes and clients, all together, from FILE
 // or standard input, and exits with 3 if none is of that operation.
 package main
 
@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
@@ -73,6 +74,10 @@ func ask[T any](lookup config.Lookup, op string, do func(context.Context, *rpc.C
 	if err != nil {
 		return nil, err
 	}
+	creds, err := identity.Load(cfg.TLS)
+	if err != nil {
+		return nil, err
+	}
 	m, err := members.Load(cfg.MembersFile)
 	if err != nil {
 		return nil, err
@@ -88,7 +93,7 @@ func ask[T any](lookup config.Lookup, op string, do func(context.Context, *rpc.C
 		wg.Go(func() {
 			a := &answers[i]
 			a.store = s
-			conn, err := rpc.Dial(s.Name, s.Address, rpc.Params{NumStores: cfg.NumStores, Replicas: cfg.Replicas})
+			conn, err := rpc.Dial(s.Name, s.Address, rpc.Params{NumStores: cfg.NumStores, Replicas: cfg.Replicas}, creds)
 			if err != nil {
 				a.err = err
 				return
