@@ -1,4 +1,4 @@
-# E3 · Carga, sobrecarga y operaciones en conflicto
+# E4 · Carga, sobrecarga y operaciones en conflicto
 
 Experimento controlado de la versión nativa. E2 midió hasta 8 clientes en el prototipo y dejó sin medir qué pasa cuando los almacenes se saturan. Aquí se mide con nodos reales, y se comprueba además qué ocurre cuando varios clientes hacen a la vez operaciones que se contradicen.
 
@@ -65,7 +65,7 @@ DTN_E2E=1 DTN_RESULTS=results.jsonl go test -count=1 -v -timeout 30m -run 'Load|
 
 ## Evidencia recogida
 
-En `E3-resultados/`, una línea JSON por caso y repetición: `results.jsonl` (los resultados de este documento), `rafaga-plazo-1000ms.jsonl` (comprobación del hallazgo 3) y `conflictos-primer-diseno.jsonl` (ver «Cambios tras empezar»). `environment.json` describe la máquina.
+En `E4-resultados/`, una línea JSON por caso y repetición: `results.jsonl` (los resultados de este documento), `rafaga-plazo-1000ms.jsonl` (comprobación del hallazgo 3) y `conflictos-primer-diseno.jsonl` (ver «Cambios tras empezar»). `environment.json` describe la máquina.
 
 - Los **intentos** salen del registro de cada cliente, que numera los de cada lectura: el primero es el trabajo pedido y los demás son lo que añaden reintentos y duplicaciones.
 - Las **peticiones en curso**, los **rechazos** y las **copias de reparación** salen de `stats`, consultado cada 50 ms. El máximo de peticiones en curso es por tanto una cota inferior del real.
