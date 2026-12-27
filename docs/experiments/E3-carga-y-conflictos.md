@@ -62,3 +62,99 @@ Para repetirlo, desde `native/`:
 ```bash
 DTN_E2E=1 DTN_RESULTS=results.jsonl go test -count=1 -v -timeout 30m -run 'Load|Overload|Burst|Conflict' ./tests
 ```
+
+## Evidencia recogida
+
+En `E3-resultados/`, una línea JSON por caso y repetición: `results.jsonl` (los resultados de este documento), `rafaga-plazo-1000ms.jsonl` (comprobación del hallazgo 3) y `conflictos-primer-diseno.jsonl` (ver «Cambios tras empezar»). `environment.json` describe la máquina.
+
+- Los **intentos** salen del registro de cada cliente, que numera los de cada lectura: el primero es el trabajo pedido y los demás son lo que añaden reintentos y duplicaciones.
+- Las **peticiones en curso**, los **rechazos** y las **copias de reparación** salen de `stats`, consultado cada 50 ms. El máximo de peticiones en curso es por tanto una cota inferior del real.
+- En **C**, cada cliente escribe su historia de operaciones. Un comprobador las une y busca violaciones. El comprobador tiene su propia prueba, con historias correctas e incorrectas, que no necesita nodos.
+
+**¿Detectan estas pruebas un sistema roto?** Se introdujeron tres defectos, uno cada vez, y las pruebas fallaron con los tres: una búsqueda que ignora las lápidas de una grabación, una subida que no consulta las lápidas y un almacén que admite 12 peticiones en vez de 8.
+
+### Cambios tras empezar
+
+- Una primera ejecución de L y de S sirvió para corregir errores del propio programa de pruebas. No cuenta en las tablas, y sus números están en el mismo rango.
+- En C, con el desfase de la tabla de casos, la retirada llegaba siempre antes de que la subida consultara las lápidas. Se amplió su desfase a 1,5 s, y aun así solo 1 subida en 3 repeticiones coincidió con la retirada de su misma pista. En la versión final, una de las retiradas espera a que la subida haya empezado a escribir, que es el momento delicado.
+- U8 exigía todas las réplicas en su sitio. Ahora solo falla si alguna está fuera de sitio **sin** que ningún almacén fuera sospechoso: el diseño sí prevé escribir en otro almacén cuando vence el plazo. Las repeticiones que fallaron con la versión estricta están en los resultados.
+
+## Resultado observado
+
+3 repeticiones de cada caso (8 de U8), el 27 dic 2026, en una máquina virtual de 2 CPU que ejecutaba los nodos y los clientes. Cada celda da los valores de las 3 repeticiones, en orden.
+
+**Carga**
+
+| Caso | Oyentes que terminan | Cortes | Tiempo hasta sonar, mediana (ms) | Máximo (ms) | Lecturas | Intentos de más | Rechazos |
+|---|---|---|---|---|---|---|---|
+| L1 | 3/3 | 0 | 83 / 135 / 102 | 83 / 135 / 102 | 15 | 0 / 0 / 0 | 0 / 0 / 0 |
+| L8 | 24/24 | 0 | 450 / 412 / 479 | 545 / 446 / 566 | 120 | 76 / 81 / 104 | 0 / 1 / 7 |
+| L32 | 96/96 | 0 | 1810 / 1486 / 1914 | 2223 / 1799 / 2309 | 480 | 553 / 480 / 709 | 87 / 33 / 127 |
+
+A la vez terminaron todas las subidas (31–33 por repetición) y todas las búsquedas fueron completas, con p95 por debajo de 20 ms.
+
+**Sobrecarga**
+
+| Caso | Lecturas por segundo | Latencia p50 (ms) | p95 (ms) | p99 (ms) | Amplificación | Rechazos | Errores |
+|---|---|---|---|---|---|---|---|
+| S1 | 1809 / 1421 / 1436 | 3,6 / 4,9 / 4,9 | 10,6 / 12,3 / 12,1 | 15,7 / 18,0 / 17,6 | 1,00 / 1,01 / 1,00 | 0 | 0 |
+| S8 | 2253 / 1764 / 1684 | 23,7 / 29,0 / 30,7 | 67,6 / 88,0 / 92,8 | 98 / 136 / 143 | 1,20 / 1,21 / 1,21 | 4289 / 4287 / 4332 | 0 |
+| S32 | 2508 / 1704 / 1421 | 66,7 / 96,1 / 111,8 | 281 / 415 / 490 | 534 / 814 / 996 | 1,54 / 1,72 / 1,83 | 20 728 / 18 395 / 18 069 | 0 |
+| Los 5 s siguientes a S32, con 1 cliente | 1905 / 1677 / 1289 | 3,5 / 4,1 / 5,4 | 9,9 / 10,5 / 13,4 | 15,9 / 15,9 / 21,5 | 1,00 / 1,00 / 1,01 | — | 0 |
+
+El máximo de peticiones en curso fue 8 en S8 y S32. No hubo ninguna copia de reparación. El oyente terminó sin cortes en las 9 ejecuciones. En S32, los clientes marcaron almacenes como sospechosos 79, 345 y 341 veces, siempre por plazo vencido.
+
+**Subidas a la vez (U8)**
+
+| Configuración | Repeticiones | Subidas confirmadas | Objetos sin 3 copias | Repeticiones con réplicas fuera de sitio |
+|---|---|---|---|---|
+| Por defecto | 8 | 64/64 | 0 | 3 (2, 2 y 1 objetos de 73), con 9, 11 y 7 sospechas por plazo de escritura |
+| `DTN_TIMEOUT_MIN_MS=1000` | 5 | 40/40 | 0 | 0, sin ninguna sospecha |
+
+**Conflictos (C)**
+
+| Medida | Resultado (3 repeticiones) |
+|---|---|
+| Operaciones comprobadas | 25 274 búsquedas, 180 subidas, 48 retiradas, 72 reproducciones |
+| Violaciones | 0 |
+| Subidas simultáneas a una retirada | 37 confirmadas y 35 con `Conflict` |
+| Subidas confirmadas mientras se retiraba su grabación | 25, y ninguna de esas pistas era visible después |
+| Objetos con un número de copias incorrecto | 0 |
+| Tiempo máximo hasta ver la lápida en los cinco almacenes, desde el final de la ronda | 22 ms |
+
+### Contraste con la predicción
+
+| Medida | ¿Se cumplió? |
+|---|---|
+| L: cortes | Sí: 0 en 123 reproducciones |
+| L32: tiempo hasta sonar | **No la mediana** (1,5–1,9 s en vez de menos de 1 s). El máximo sí: 2,3 s |
+| L1: rechazos | Sí: ninguno |
+| Amplificación de S1, S8 y S32 | Sí, aunque S8 supera 1,2 por muy poco |
+| S32 sirve al menos el 70 % que S8 | Sí: 111 %, 97 % y 84 % |
+| Errores | Sí, y mejor de lo previsto: 0 de 243 547 lecturas, también en S32 |
+| El oyente en S32 | Sí: sin cortes |
+| Máximo de 8 en curso, ningún almacén perdido, ninguna copia | Sí |
+| Recuperación tras S32 | Sí: p95 entre 0,9 y 1,1 veces el de S1 |
+| U8: réplicas en su sitio | **No**: 3 de 8 repeticiones tuvieron alguna fuera |
+| C | Sí en todo |
+
+### Hallazgos
+
+1. **La sobrecarga no se convierte en trabajo sin límite.** Con 6 veces más lecturas en curso que plazas, los almacenes rechazan en el acto, siguen sirviendo entre el 84 % y el 111 % de lo que servían con 64, y al parar la carga la latencia vuelve a la normal en los primeros 5 s. Lo que crece es la latencia.
+2. **El presupuesto de reintentos no acota a muchos clientes que acaban de empezar.** Cada cliente puede gastar 10 intentos de más cada 10 s sea cual sea su tráfico, y al arrancar solo pide unas 15 lecturas. Con 32 oyentes a la vez, los almacenes recibieron entre 2,0 y 2,5 intentos por lectura. En S8, en cambio, donde cada cliente hace miles de lecturas, manda la fracción de 0,2. El total que permite el mínimo crece con el número de clientes.
+3. **Al escribir, lo que saca réplicas de su sitio no es la saturación, sino el plazo.** Un almacén saturado se reintenta en su sitio, como se diseñó. Pero con 8 subidas a la vez algunas escrituras superan su plazo (200 ms más el tamaño entre 10 MB/s), el almacén pasa a sospechoso y la réplica va al siguiente. No se pierde nada: siempre hubo 3 copias. El coste es que las lecturas de ese objeto preguntan antes a un almacén que no lo tiene. Con un mínimo de 1 s no ocurrió.
+4. **Un cliente sobrecargado sospecha de almacenes sanos, pero eso no pasa de ahí.** En S32 hubo cientos de sospechas y ninguna copia de reparación. Separar «sospechoso» (decisión rápida de un cliente) de «perdido» (decisión lenta de los almacenes) evitó mover datos en el peor momento.
+5. **Una retirada gana siempre, llegue cuando llegue.** Las 25 subidas confirmadas mientras se retiraba su grabación respondieron que habían terminado bien, y era verdad, pero su pista no se ve.
+
+## Conclusión
+
+Las afirmaciones de corrección se cumplieron en todas las repeticiones. De los objetivos, no se cumplió siempre el de mantener las réplicas en su sitio, aunque por el plazo de escritura y no por la saturación. Los hallazgos 2 y 3 son la medida de partida para ajustar `DTN_RETRY_BUDGET`, el plazo de escritura (`DTN_MIN_WRITE_MBPS` y `DTN_TIMEOUT_MIN_MS`) y `DTN_HEDGE_MIN_MS`.
+
+## Incertidumbre
+
+- **Una sola máquina de 2 CPU para todo.** Los nodos, los clientes y sus `ffmpeg` compiten por la misma CPU, así que las lecturas por segundo son un límite de esta máquina, no del diseño. Parte de los plazos vencidos y del tiempo hasta sonar de L32 puede venir de ahí. Hay que repetirlo en otra máquina antes de elegir valores.
+- **Los clientes comparten proceso.** Cada uno tiene sus conexiones, su detector y su presupuesto, pero no su memoria ni su planificador. Lanzar 32 procesos `dtn` habría cargado aún más la máquina.
+- **Red local.** Entre contenedores de una máquina casi no hay retardo. Con retardo real, los plazos adaptativos partirían de otra latencia.
+- **Sin fallos a la vez.** La sobrecarga con un nodo caído no se midió: deja menos plazas y es un caso peor.
+- **C comprueba historias, no todos los órdenes posibles.** Que no haya violaciones en 36 rondas no demuestra que no pueda haberlas. El argumento es el diseño (la lápida es monótona); la prueba busca errores de la implementación.
+- **Tres repeticiones** bastan para ver el orden de magnitud, no para comparar percentiles con precisión.
