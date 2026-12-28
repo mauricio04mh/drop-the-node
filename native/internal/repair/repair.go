@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
@@ -68,7 +69,7 @@ type peer struct {
 }
 
 // New prepares the repair of st. Close frees its connections.
-func New(st *store.Store, m members.Members, params rpc.Params, cfg Config, log *slog.Logger) (*Repairer, error) {
+func New(st *store.Store, m members.Members, params rpc.Params, creds *identity.Credentials, cfg Config, log *slog.Logger) (*Repairer, error) {
 	r := &Repairer{
 		cfg: cfg, store: st, names: m.Names(), replicas: params.Replicas, log: log,
 		trigger: make(chan string, 1), peers: map[string]*peer{},
@@ -77,7 +78,7 @@ func New(st *store.Store, m members.Members, params rpc.Params, cfg Config, log 
 		if s.Name == st.Name() {
 			continue
 		}
-		conn, err := rpc.Dial(s.Name, s.Address, params)
+		conn, err := rpc.Dial(s.Name, s.Address, params, creds)
 		if err != nil {
 			r.Close()
 			return nil, err

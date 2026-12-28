@@ -56,8 +56,8 @@ type Cluster struct {
 	TLS         TLS
 }
 
-// TLS are the files that give a process its identity. They are read now but
-// only used once the network layer speaks TLS.
+// TLS are the files that give a process its identity: see package identity,
+// which reads them. Every process that talks to another needs the three.
 type TLS struct {
 	CA, Cert, Key string
 }

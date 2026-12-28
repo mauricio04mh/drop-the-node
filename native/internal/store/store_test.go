@@ -484,7 +484,7 @@ func (r *failingReader) Read(b []byte) (int, error) {
 func TestAnObjectThatDoesNotArriveWholeLeavesNothing(t *testing.T) {
 	s, dir, _ := newStore(t)
 	data := []byte("half an object")
-	_, err := s.PutFrom(ctx, Foreground, "op", ids.Of(data), &failingReader{data[:5]})
+	_, err := s.PutFrom(ctx, Foreground, "op", ids.Of(data), &failingReader{data[:5]}, nil)
 	wantClass(t, err, dtnerr.ClassUnavailable)
 	_, err = s.Get(ctx, Foreground, "op", ids.Of(data))
 	wantClass(t, err, dtnerr.ClassNotFound)
@@ -496,7 +496,7 @@ func TestAnObjectThatDoesNotArriveWholeLeavesNothing(t *testing.T) {
 func TestPutFromDoesNotReadAnObjectItAlreadyHas(t *testing.T) {
 	s, _, _ := newStore(t)
 	id := put(t, s, []byte("known"))
-	if stored, err := s.PutFrom(ctx, Foreground, "op", id, &failingReader{}); err != nil || stored != StoredExisting {
+	if stored, err := s.PutFrom(ctx, Foreground, "op", id, &failingReader{}, nil); err != nil || stored != StoredExisting {
 		t.Fatalf("got %v, %v", stored, err)
 	}
 }

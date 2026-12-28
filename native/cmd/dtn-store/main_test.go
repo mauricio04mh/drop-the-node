@@ -14,10 +14,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 )
 
 // These tests run the real program as a process, because what they check is
@@ -73,7 +75,7 @@ func (s *system) start(name string, extra ...string) (*exec.Cmd, *bytes.Buffer) 
 	cmd.Env = append([]string{
 		"DTN_STORE_NAME=" + name, "DTN_DATA_DIR=" + s.dirs[name], "DTN_MEMBERS_FILE=" + s.file,
 		"DTN_NUM_STORES=2", "DTN_REPLICAS=1",
-	}, extra...)
+	}, append(setting(testcerts.Env(s.t, identity.Store, name)), extra...)...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Start(); err != nil {
@@ -83,10 +85,17 @@ func (s *system) start(name string, extra ...string) (*exec.Cmd, *bytes.Buffer) 
 	return cmd, &out
 }
 
+func setting(env map[string]string) (out []string) {
+	for k, v := range env {
+		out = append(out, k+"="+v)
+	}
+	return out
+}
+
 func (s *system) connect(name string) *rpc.Conn {
 	s.t.Helper()
 	addr, _ := s.members.Address(name)
-	c, err := rpc.Dial(name, addr, params)
+	c, err := rpc.Dial(name, addr, params, testcerts.For(s.t, identity.Uploader, "ana"))
 	if err != nil {
 		s.t.Fatal(err)
 	}
@@ -152,7 +161,9 @@ func TestItRefusesAConfigurationItCannotHonour(t *testing.T) {
 		"another N than a running store": {"store-1", "DTN_REPLICAS=2", "its N is 1, expected 2"},
 		"S unlike the member file":       {"store-1", "DTN_NUM_STORES=3", "lists 2 stores"},
 		"a name that is not a member":    {"store-1", "DTN_STORE_NAME=store-9", "store-9 is not in"},
-		"TLS":                            {"store-1", "DTN_TLS_CA=x DTN_TLS_CERT=x DTN_TLS_KEY=x", "cannot use TLS yet"},
+		"no certificate":                 {"store-1", "DTN_TLS_CA= DTN_TLS_CERT= DTN_TLS_KEY=", "needs a certificate"},
+		"a certificate of another store": {"store-1", strings.Join(setting(testcerts.Env(t, identity.Store, "store-2")), " "), "is for store/store-2"},
+		"a certificate of a client":      {"store-1", strings.Join(setting(testcerts.Env(t, identity.Uploader, "store-1")), " "), "is for uploader/store-1"},
 	} {
 		cmd, out := s.start(c.name, append(strings.Fields(c.setting), "DTN_DATA_DIR="+t.TempDir())...)
 		cmd.Wait()

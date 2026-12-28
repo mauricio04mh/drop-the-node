@@ -9,8 +9,16 @@
 #   cluster.sh logs [OP_ID]  logs of every node, or only the lines of one operation
 #   cluster.sh trace OP_ID   one operation, in order, through the nodes and the
 #                            client (its log is DTN_LOG_FILE, or logs/dtn.log)
+#   cluster.sh certs R/NAME  make a certificate for someone else: NAME with the
+#                            role R (listener, uploader, curator or admin)
+#   cluster.sh env NAME      the variables dtn needs to be NAME, for eval
 #   cluster.sh down          remove nodes and network; the data stays
 #   cluster.sh wipe          the same, and delete the data
+#
+# "up" makes what is missing in deploy/certs: the authority, a certificate per
+# node, and one for each role with the name of the role. Each node gets only its
+# own. The authority's key (ca.key) stays there: whoever has it can be anyone. To
+# renew everything, or because a key was stolen: down, delete deploy/certs, up.
 #
 # Faults, each one written with its time to DTN_FAULT_LOG (logs/faults.jsonl):
 #
@@ -40,6 +48,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 members=$here/members.json
+certs=$here/certs
 image=dtn-node
 network=dtn-net
 subnet=10.77.0.0/24
@@ -59,6 +68,30 @@ require_node() {
 
 build() { docker build -q --target node -t "$image" -f "$here/Dockerfile" "$here/.." >/dev/null; }
 
+# The key of the authority is seen only by this container, which ends at once.
+certs() {
+  mkdir -p -m 700 "$certs"
+  docker run --rm --network none --user "$(id -u):$(id -g)" -v "$certs":/certs --entrypoint dtn-certs "$image" /certs "$@"
+}
+
+own_certs() {
+  local name ip all=(listener/listener uploader/uploader curator/curator admin/admin)
+  while read -r name ip; do all+=("store/$name"); done < <(nodes)
+  certs "${all[@]}"
+}
+
+# Copied, not mounted: the key belongs to the user of the node, not to ours.
+give_certs() {
+  tar -C "$certs" --owner=10001 --group=10001 -cf - ca.crt "$1.crt" "$1.key" |
+    docker cp -q - "$(container "$1"):/etc/dtn/tls"
+}
+
+env_of() {
+  [ -f "$certs/$1.crt" ] || { echo "no certificate for $1: $0 certs ROLE/$1" >&2; exit 2; }
+  printf 'export DTN_%s=%q\n' MEMBERS_FILE "$members" \
+    TLS_CA "$certs/ca.crt" TLS_CERT "$certs/$1.crt" TLS_KEY "$certs/$1.key"
+}
+
 create_node() {
   local name=$1 ip=$2 settings=() v
   for v in $(compgen -e DTN_ || true); do
@@ -67,24 +100,24 @@ create_node() {
       *) settings+=(-e "$v") ;;
     esac
   done
-  docker run -d --name "$(container "$name")" --hostname "$name" \
+  docker create --name "$(container "$name")" --hostname "$name" \
     --network "$network" --ip "$ip" --restart no \
     -v "$(volume "$name")":/data -v "$members":/etc/dtn/members.json:ro \
     -e DTN_STORE_NAME="$name" -e DTN_DATA_DIR=/data -e DTN_MEMBERS_FILE=/etc/dtn/members.json \
+    -e DTN_TLS_CA=/etc/dtn/tls/ca.crt -e DTN_TLS_CERT=/etc/dtn/tls/"$name".crt -e DTN_TLS_KEY=/etc/dtn/tls/"$name".key \
     ${settings[@]+"${settings[@]}"} "$image" >/dev/null
 }
 
 up() {
   build
+  own_certs
   docker network inspect "$network" >/dev/null 2>&1 ||
     docker network create --subnet "$subnet" "$network" >/dev/null
   local name ip
   while read -r name ip; do
-    if docker container inspect "$(container "$name")" >/dev/null 2>&1; then
-      docker start "$(container "$name")" >/dev/null
-    else
-      create_node "$name" "$ip"
-    fi
+    docker container inspect "$(container "$name")" >/dev/null 2>&1 || create_node "$name" "$ip"
+    give_certs "$name"
+    docker start "$(container "$name")" >/dev/null
   done < <(nodes)
   local i
   for i in $(seq 20); do
@@ -97,8 +130,10 @@ up() {
 }
 
 admin() {
-  docker run --rm -i --network "$network" -v "$members":/etc/dtn/members.json:ro \
-    -e DTN_MEMBERS_FILE=/etc/dtn/members.json --entrypoint dtn-admin "$image" "$@"
+  docker run --rm -i --network "$network" --user "$(id -u):$(id -g)" \
+    -v "$members":/etc/dtn/members.json:ro -e DTN_MEMBERS_FILE=/etc/dtn/members.json \
+    -v "$certs/ca.crt":/tls/ca.crt:ro -v "$certs/admin.crt":/tls/admin.crt:ro -v "$certs/admin.key":/tls/admin.key:ro \
+    -e DTN_TLS_CA=/tls/ca.crt -e DTN_TLS_CERT=/tls/admin.crt -e DTN_TLS_KEY=/tls/admin.key --entrypoint dtn-admin "$image" "$@"
 }
 
 status() { admin status </dev/null; }
@@ -255,6 +290,8 @@ wipe() {
 case ${1:-} in
   build | up | status | stats | down | wipe) "$1" ;;
   logs) logs "${2:-}" ;;
+  certs) [ -n "${2:-}" ] || { echo "certs needs ROLE/NAME" >&2; exit 2; }; build; certs "${@:2}" ;;
+  env) [ -n "${2:-}" ] || { echo "env needs a name" >&2; exit 2; }; env_of "$2" ;;
   trace) [ -n "${2:-}" ] || { echo "trace needs an operation id" >&2; exit 2; }; trace "$2" ;;
   crash) require_node "${2:-}"; signal_store "$2" KILL; record "$@" ;;
   freeze) require_node "${2:-}"; signal_store "$2" STOP; record "$@" ;;

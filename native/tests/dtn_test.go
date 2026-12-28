@@ -29,15 +29,26 @@ func buildDtn(t *testing.T) dtnCommand {
 	return d
 }
 
-func (d dtnCommand) run(want int, args ...string) string {
-	d.t.Helper()
+// environment is what dtn needs to run a command as whoever may run it.
+func environment(t *testing.T, command string) []string {
+	t.Helper()
 	members, err := filepath.Abs("../deploy/members.json")
 	if err != nil {
-		d.t.Fatal(err)
+		t.Fatal(err)
 	}
+	who := map[string]string{"upload": "uploader", "withdraw": "curator"}[command]
+	if who == "" {
+		who = "listener"
+	}
+	c := credentials(t, who)
+	return append(os.Environ(), "DTN_MEMBERS_FILE="+members, "DTN_TLS_CA="+c.CA, "DTN_TLS_CERT="+c.Cert, "DTN_TLS_KEY="+c.Key)
+}
+
+func (d dtnCommand) run(want int, args ...string) string {
+	d.t.Helper()
 	cmd := exec.Command(d.bin, args...)
 	cmd.Dir = d.dir // its logs go there
-	cmd.Env = append(os.Environ(), "DTN_MEMBERS_FILE="+members)
+	cmd.Env = environment(d.t, args[0])
 	started := time.Now()
 	out, err := cmd.CombinedOutput()
 	code := 0
@@ -129,13 +140,9 @@ func TestPlaybackSurvivesTwoNodesFailing(t *testing.T) {
 	}
 	id := d.run(0, "upload", song, "--title", fmt.Sprintf("play%d", run), "--artist", "e2e", "--license", "CC0-1.0")
 
-	members, err := filepath.Abs("../deploy/members.json")
-	if err != nil {
-		t.Fatal(err)
-	}
 	play := exec.Command(d.bin, "play", id, "--headless", "--json")
 	play.Dir = d.dir
-	play.Env = append(os.Environ(), "DTN_MEMBERS_FILE="+members)
+	play.Env = environment(t, "play")
 	out, err := play.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

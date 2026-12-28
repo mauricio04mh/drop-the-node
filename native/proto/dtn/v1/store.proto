@@ -22,7 +22,6 @@ service StoreService {
   // Nothing is sent until the whole copy has been checked against its hash.
   rpc Get(GetRequest) returns (stream GetResponse);
   rpc Tombstones(TombstonesRequest) returns (TombstonesResponse);
-  rpc DeleteIfOlder(DeleteIfOlderRequest) returns (DeleteIfOlderResponse);
   // Ping is answered whatever the caller expects, so that it can compare.
   rpc Ping(PingRequest) returns (PingResponse);
   // Counters since the store started. Like Ping, it is never refused as
@@ -62,21 +61,6 @@ message TombstonesRequest {
 
 message TombstonesResponse {
   repeated bytes tombstones = 1; // canonical bytes
-}
-
-message DeleteIfOlderRequest {
-  string id = 1;
-  int64 age_ms = 2;
-}
-
-message DeleteIfOlderResponse {
-  enum Result {
-    RESULT_UNSPECIFIED = 0;
-    RESULT_DELETED = 1;
-    RESULT_RECENT = 2;
-    RESULT_ABSENT = 3;
-  }
-  Result result = 1;
 }
 
 message PingRequest {}

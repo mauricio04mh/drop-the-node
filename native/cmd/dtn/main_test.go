@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/client"
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
+	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
+	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
 
@@ -19,6 +22,7 @@ type world struct {
 	t      *testing.T
 	stores *testcluster.Cluster
 	env    map[string]string
+	certs  map[identity.Role]map[string]string
 }
 
 func newWorld(t *testing.T) *world {
@@ -32,14 +36,34 @@ func newWorld(t *testing.T) *world {
 	}
 	w.env = map[string]string{"DTN_MEMBERS_FILE": path,
 		"DTN_LOG_FILE": filepath.Join(dir, "logs", "dtn.log"), "DTN_HISTORY_FILE": filepath.Join(dir, "logs", "history.jsonl")}
+	w.certs = map[identity.Role]map[string]string{}
+	for _, role := range []identity.Role{identity.Listener, identity.Uploader, identity.Curator} {
+		w.certs[role] = testcerts.Env(t, role, "ana")
+	}
 	return w
 }
 
-// dtn runs a command and checks its exit code.
+// dtn runs a command as whoever may run it and checks its exit code.
 func (w *world) dtn(want int, argv ...string) (out, errOut string) {
 	w.t.Helper()
+	role := identity.Listener
+	if slices.Contains(argv, "upload") {
+		role = identity.Uploader
+	} else if slices.Contains(argv, "withdraw") {
+		role = identity.Curator
+	}
+	return w.as(role, want, argv...)
+}
+
+func (w *world) as(role identity.Role, want int, argv ...string) (out, errOut string) {
+	w.t.Helper()
+	env := maps.Clone(w.certs[role])
+	if env == nil {
+		env = map[string]string{}
+	}
+	maps.Copy(env, w.env)
 	var o, e bytes.Buffer
-	if code := run(w.t.Context(), argv, config.Map(w.env), &o, &e); code != want {
+	if code := run(w.t.Context(), argv, config.Map(env), &o, &e); code != want {
 		w.t.Fatalf("dtn %s: exit %d, want %d\n%s%s", strings.Join(argv, " "), code, want, o.String(), e.String())
 	}
 	return o.String(), e.String()
@@ -166,6 +190,7 @@ func TestConfigurationErrorsAreNotContractErrors(t *testing.T) {
 	w := newWorld(t)
 	for name, value := range map[string]string{
 		"DTN_REPLICAS": "2", "DTN_NUM_STORES": "4", "DTN_MEMBERS_FILE": "/no/such/file", "DTN_RETRY_BUDGET": "many",
+		"DTN_TLS_KEY": "/no/such/file",
 	} {
 		old, had := w.env[name]
 		w.env[name] = value
@@ -193,5 +218,32 @@ func TestUsage(t *testing.T) {
 	c, err := parse([]string{"search", "a", "--json", "b", "--", "-v", "c"})
 	if err != nil || !c.json || c.verbose || !slices.Equal(c.args, []string{"a", "b", "-v", "c"}) {
 		t.Errorf("%+v, %v", c, err)
+	}
+}
+
+func TestARoleMayDoOnlyItsOperations(t *testing.T) {
+	w := newWorld(t)
+	upload := []string{"upload", "/no/such/file", "--title", "t", "--artist", "a", "--license", "CC0-1.0"}
+	withdraw := []string{"withdraw", strings.Repeat("0", 64), "--reason", "x"}
+	w.as(identity.Listener, 6, upload...)
+	w.as(identity.Curator, 6, upload...)
+	w.as(identity.Listener, 6, withdraw...)
+	if _, errOut := w.as(identity.Uploader, 6, withdraw...); !strings.Contains(errOut, "Forbidden") {
+		t.Errorf("printed %q", errOut)
+	}
+	w.as(identity.Uploader, 0, "list")
+	w.as(identity.Curator, 0, "list")
+	if _, errOut := w.as("nobody", 1, "list"); !strings.Contains(errOut, "ConfigError") {
+		t.Errorf("without a certificate: %q", errOut)
+	}
+}
+
+// With certificates of another system no store can be trusted, and that is
+// not the same as no store being up.
+func TestCertificatesOfAnotherSystem(t *testing.T) {
+	w := newWorld(t)
+	w.certs[identity.Listener] = testcerts.OtherEnv(t, identity.Listener, "ana")
+	if _, errOut := w.dtn(1, "list"); !strings.Contains(errOut, "certificate is not valid here") {
+		t.Errorf("printed %q", errOut)
 	}
 }
