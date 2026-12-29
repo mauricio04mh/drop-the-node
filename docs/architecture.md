@@ -1,6 +1,6 @@
 # Arquitectura
 
-Qué procesos forman el prototipo y cómo se comunican. Todo corre en una sola máquina, que es un único nodo de Ray.
+Qué procesos forman el prototipo y cómo se comunican. Todo corre en una sola máquina, que es un único nodo de Ray. La versión nativa, sin Ray, está en [architecture-native.md](architecture-native.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="architecture-dark.png">
