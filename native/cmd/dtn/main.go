@@ -205,8 +205,8 @@ func appendTo(path string, errOut io.Writer) (io.Writer, func()) {
 }
 
 func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logger, out, errOut io.Writer) error {
-	if cmd.name == "play" && !cmd.headless {
-		return dtnerr.Unavailable("this build has no audio output: use --headless")
+	if cmd.name == "play" && !cmd.headless && !playback.HasSpeakers {
+		return dtnerr.Unavailable("this build has no audio output: build it with -tags portaudio, or use --headless")
 	}
 	creds, err := identity.Load(cfg.TLS)
 	if err != nil {
@@ -280,7 +280,15 @@ func (e exitCode) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 
 // play prints one line per event while the track plays, then the summary.
 func play(ctx context.Context, c *client.Client, cmd command, out, errOut io.Writer) error {
-	session, err := c.OpenPlayback(ctx, cmd.args[0], &playback.Headless{})
+	var output playback.Output = &playback.Headless{}
+	if !cmd.headless {
+		speakers, err := playback.NewSpeakers()
+		if err != nil {
+			return dtnerr.Unavailable("%v", err)
+		}
+		output = speakers
+	}
+	session, err := c.OpenPlayback(ctx, cmd.args[0], output)
 	if err != nil {
 		return err
 	}
