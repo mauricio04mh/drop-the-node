@@ -156,7 +156,7 @@ func LoadStore(lookup Lookup) (Store, error) {
 		GCGrace:               r.seconds("DTN_GC_GRACE_SECONDS", 86400),
 		MaxUploadBytes:        int64(r.integer("DTN_MAX_UPLOAD_BYTES", 209_715_200)),
 		Timeout:               r.millis("DTN_TIMEOUT_MAX_MS", 2000),
-		MinWriteMBps:          r.float("DTN_MIN_WRITE_MBPS", 10),
+		MinWriteMBps:          r.float("DTN_MIN_WRITE_MBPS", 2.5),
 	}
 	if r.err != nil {
 		return Store{}, r.err
@@ -219,7 +219,7 @@ func LoadClient(lookup Lookup) (Client, error) {
 		TimeoutMin:        r.millis("DTN_TIMEOUT_MIN_MS", 200),
 		TimeoutMax:        r.millis("DTN_TIMEOUT_MAX_MS", 2000),
 		RetryBudget:       r.float("DTN_RETRY_BUDGET", 0.2),
-		MinWriteMBps:      r.float("DTN_MIN_WRITE_MBPS", 10),
+		MinWriteMBps:      r.float("DTN_MIN_WRITE_MBPS", 2.5),
 		UploadTimeout:     r.seconds("DTN_UPLOAD_TIMEOUT_SECONDS", 600),
 		SearchTimeout:     r.millis("DTN_SEARCH_TIMEOUT_MS", 2000),
 		WithdrawTimeout:   r.seconds("DTN_WITHDRAW_TIMEOUT_SECONDS", 30),

@@ -33,7 +33,7 @@ Cinco nodos (S = 5, N = 3) con `cluster.sh`. El retraso se añade a todo lo que 
 
 ## Configuración
 
-Los demás parámetros, con su valor por defecto. Para repetirlo, desde `native/`:
+Los demás parámetros, con el valor por defecto que tenían (`DTN_MIN_WRITE_MBPS=10`). Para repetirlo, desde `native/`:
 
 ```bash
 make tune
@@ -58,7 +58,7 @@ En `E5-resultados/results.jsonl`, una línea JSON por medida; `environment.json`
 
 **¿Recupera la reparación las 3 copias?** Se pierde un almacén, y entre lo que hay que copiar están los originales de 26 MB. Tiempo hasta recuperarlas, con `DTN_STORE_LOST_SECONDS=15`; «no» significa que a los 105 s seguían faltando.
 
-| Retraso | 10 MB/s (actual) | 5 MB/s | 2,5 MB/s | 1 MB/s |
+| Retraso | 10 MB/s (anterior) | 5 MB/s | 2,5 MB/s | 1 MB/s |
 |---|---|---|---|---|
 | 20 ms | 27 s, 29 s | 31 s | 28 s | 28 s |
 | 80 ms | **no, no, no** | 38 s, **no, no** | 78 s, 44 s, 88 s | 43 s, 74 s, 44 s |
@@ -149,7 +149,7 @@ En sobrecarga fallaron 37 lecturas en total, todas con `Unavailable` y repartida
 
 ## Conclusión
 
-- **`DTN_MIN_WRITE_MBPS`: 10 es demasiado.** Con nodos lejanos, un original grande no vuelve a tener nunca 3 copias tras perderse un almacén. Con 5 falla dos de cada tres veces. Con 2,5 y con 1 se recupera siempre. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s.
+- **`DTN_MIN_WRITE_MBPS` baja de 10 a 2,5.** Con nodos lejanos, un original grande no vuelve a tener nunca 3 copias tras perderse un almacén. Con 5 falla dos de cada tres veces. Con 2,5 y con 1 se recupera siempre. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s. Se elige 2,5 y no 1 porque resuelve el fallo sin esperar de más a un almacén que solo va lento.
 - **`DTN_STORE_LOST_SECONDS`: 60 está justificado.** Con 15 o 30, un almacén apagado 40 s hace copiar en vano todo lo que guarda. Con 120 no se evita nada más en estas pruebas, y los objetos pasan el doble de tiempo con una copia menos.
 - **`DTN_HEDGE_MIN_MS`: 20 está justificado.** Por debajo se duplica sin ganar latencia. Por encima, un almacén que se vuelve lento se nota el doble o más. Con retraso de red no influye.
 - **`DTN_RETRY_BUDGET`: 0,2 está justificado.** Con 0,1 o menos, un almacén lento duplica el p99. Con 0,5 mejora 30 ms en un caso, que no se notan con 16 s de búfer.

@@ -32,7 +32,7 @@ func TestStoreDefaultsMatchTheDocumentedParameters(t *testing.T) {
 		c.ScrubInterval != time.Hour || c.GCGrace != 24*time.Hour {
 		t.Fatalf("intervals %+v", c)
 	}
-	if c.Timeout != 2*time.Second || c.MinWriteMBps != 10 {
+	if c.Timeout != 2*time.Second || c.MinWriteMBps != 2.5 {
 		t.Fatalf("detector %+v", c)
 	}
 }
@@ -75,13 +75,13 @@ func TestReadsValuesFromTheEnvironment(t *testing.T) {
 		"DTN_NUM_STORES":     "3",
 		"DTN_REPLICAS":       "2",
 		"DTN_HEDGE_DELAY_MS": "0",
-		"DTN_MIN_WRITE_MBPS": "2.5",
+		"DTN_MIN_WRITE_MBPS": "7.5",
 		"DTN_RESUME_SECONDS": " 1 ",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.NumStores != 3 || c.Replicas != 2 || c.MinWriteMBps != 2.5 || c.Resume != time.Second {
+	if c.NumStores != 3 || c.Replicas != 2 || c.MinWriteMBps != 7.5 || c.Resume != time.Second {
 		t.Fatalf("%+v", c)
 	}
 	if c.HedgeDelay == nil || *c.HedgeDelay != 0 {
