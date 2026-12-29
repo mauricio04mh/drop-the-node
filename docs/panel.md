@@ -18,6 +18,18 @@ Y abrir http://127.0.0.1:8410 en un navegador de la misma máquina. El panel no 
 
 El registro (configuración, órdenes recibidas y fallos provocados, cada uno con su hora) sale por la terminal y se añade a `logs/dtn.log`. Ctrl-C cierra el panel; los almacenes siguen en marcha hasta `python -m dtn.admin stop`.
 
+## Versión nativa
+
+Desde `native/`, con el clúster en marcha (`deploy/cluster.sh up`):
+
+```bash
+go build -o bin/ ./cmd/dtn
+eval "$(deploy/cluster.sh env listener)"   # o el papel que corresponda
+bin/dtn panel                              # --port para otro puerto
+```
+
+Y abrir http://127.0.0.1:8410. Es una versión reducida de este panel: «Escuchar» sin subir ni retirar, y «Sistema» sin botones ni reparación. Los fallos se provocan desde otra terminal con `deploy/cluster.sh` (`kill`, `freeze`, `partition`…). En «Sistema», la tarjeta resaltada es el almacén que sirvió el último segmento; con `kill` sobre él, pasa a «no responde» y los segmentos siguientes llegan enmarcados desde otros almacenes. El porqué está en `decisions.md`, al final de «Cómo se usa el sistema desde un navegador».
+
 ## Vista «Escuchar»
 
 - **Biblioteca.** Busca por palabras del título o del artista; sin texto, lista todo. Si algún almacén no respondió, aparece «Resultado incompleto» con sus nombres: puede haber pistas que no se ven (contrato § 3.2).

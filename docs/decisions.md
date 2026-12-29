@@ -1191,7 +1191,13 @@ La línea de comandos sirve a los guiones y a los experimentos, pero no deja ver
 
 La guía de uso, con un recorrido para demostrar cada fallo, está en `docs/panel.md`.
 
-El panel descrito es el del prototipo. Si la versión nativa lo tiene, sigue las mismas reglas: lo sirve el propio proceso cliente, solo para `127.0.0.1`, y provoca los fallos con las mismas órdenes que los guiones. No es una pasarela: no atiende a otros usuarios (ver «Qué interfaz se ofrece»).
+El panel descrito es el del prototipo. **La versión nativa tiene uno más pequeño, `dtn panel [--port 8410]`,** con las mismas reglas de «Solo esta máquina» y el mismo diseño de página, sin dependencias. No es una pasarela: no atiende a otros usuarios (ver «Qué interfaz se ofrece»).
+
+- **Es el cliente, con su certificado.** Usa la biblioteca y la identidad de `dtn` (`cluster.sh env PAPEL`), y los almacenes comprueban su papel como el de cualquier otra orden: no añade ninguna petición nueva. El estado de cada almacén es su respuesta a `Ping`, que todos los papeles pueden pedir, cada 2 s; `Stats` queda para `admin`.
+- **Solo observa y reproduce.** «Escuchar» busca, reproduce, pausa y detiene; «Sistema» muestra los almacenes, la tira de segmentos con el almacén que entregó cada uno (enmarcados los cambios de fuente), el que sirvió el último segmento y los eventos de `dtn play --json`. No sube ni retira, y no tiene botones de fallos: con el papel `listener` no podría subir ni retirar, y los fallos de la versión nativa son de nodos y de red, que provoca `cluster.sh` desde otra terminal. Así el panel no necesita más permisos que los del papel con el que se arranca.
+- **Sin sonido por ahora:** reproduce con el reloj del modo sin altavoces, que mide igual.
+
+Comprobado con el clúster de `cluster.sh` y un navegador: con una pista sonando, `cluster.sh kill` del almacén que la servía lo puso en «no responde», los segmentos siguientes llegaron enmarcados desde otros almacenes (motivo `suspect`) y la pista terminó con 0 cortes y 6 cambios de fuente.
 
 Comprobado con los almacenes reales y un navegador: con una pista sonando, congelar el almacén resaltado produjo cambios de fuente por petición duplicada y ningún corte; al reanudarlo volvió a servir; y dañar su copia de un segmento produjo un cambio de fuente con motivo `corrupt`. La pista terminó entera y sin cortes, y cada fallo quedó en el registro del panel.
 
