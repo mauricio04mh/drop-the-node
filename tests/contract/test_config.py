@@ -66,13 +66,10 @@ def test_every_operation_leaves_its_op_id_in_the_log_and_not_in_the_output(dtn):
     assert json.loads(line)["op_id"] == op_id
 
 
-@pytest.mark.known_defect(
-    "contract § 2.1 says every error carries its op_id, but both versions give null when the operation never "
-    "started; the contract is fixed in fix/contract-findings"
-)
 @pytest.mark.parametrize("case", ["configuration", "no stores running", "forbidden"])
-def test_errors_before_the_operation_carry_an_op_id(dtn, target, no_stores, audio, case):
-    """§ 2.1: "Todo error lleva un mensaje legible y el identificador de la operación"."""
+def test_errors_before_the_operation_carry_no_op_id(dtn, target, no_stores, audio, case):
+    """§ 2.1: an error raised before the operation starts gives its op_id as null.
+    For "no stores running", that also says the outcome is not uncertain (§ 2.2)."""
     if case == "configuration":
         r = dtn.list(extra_env={"DTN_NUM_STORES": "4"})
     elif case == "no stores running":
@@ -82,4 +79,4 @@ def test_errors_before_the_operation_carry_an_op_id(dtn, target, no_stores, audi
             pytest.skip("expected difference, only the native version: permissions (§ 2.7)")
         r = dtn("withdraw", "a" * 64, "--reason", "x", role="listener")
     assert r.code != OK, r
-    assert r.error()["op_id"], r
+    assert r.error()["op_id"] is None, r

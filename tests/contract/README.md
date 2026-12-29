@@ -39,6 +39,7 @@ python -I -m pytest tests/contract --target native --dtn /tmp/dtn
 - **Papeles.** En la nativa, cada orden usa el certificado del papel que le toca (`cluster.sh env PAPEL`): `uploader` para subir, `curator` para retirar y `listener` para lo demás. El prototipo no tiene papeles y no hace caso de esas variables.
 - **Datos.** Cada prueba sube su propio audio, distinto de todos los demás, porque retirar una grabación retira también las pistas que se suban después con el mismo archivo (§ 3.4). Así la batería se puede repetir sobre los mismos almacenes sin vaciarlos.
 - **Almacenes que no contestan.** Las pruebas de fallos congelan almacenes (SIGSTOP) con la herramienta de cada versión: `python -m dtn.admin freeze` o `native/deploy/cluster.sh freeze`. Congelar es lo único que tienen las dos con el mismo significado: un almacén vivo que no contesta, que el contrato cuenta como caído (§ 4).
+- **Errores antes de empezar la operación.** Un error de configuración, que no haya almacenes en marcha y, en la nativa, `Forbidden` llevan `"op_id": null` (§ 2.1). La batería lo comprueba, y en los demás errores exige el identificador.
 - **Ningún almacén en marcha** (§ 6, código 4). El prototipo busca sus almacenes en un espacio de nombres de Ray vacío (`DTN_RAY_NAMESPACE`); la nativa, en direcciones donde no escucha nadie (`DTN_MEMBERS_FILE`).
 
 ## Diferencias esperadas
@@ -74,10 +75,3 @@ El contrato no fija estos detalles, y las dos versiones no siempre coinciden en 
 - Los textos de uso y de los errores de configuración no son iguales. La batería mira la clase de error y el código.
 - Lo que imprime `withdraw` con `--json` (`{"withdrawn": ID}` en las dos) no lo fija el contrato: la batería solo exige un objeto.
 - `NotFound` dice si la pista está retirada o no existe solo en el mensaje («was withdrawn: MOTIVO» o «no store has …»), igual en las dos. La batería lo mira ahí.
-
-## Hallazgos
-
-La batería encontró dos cosas que se corrigen en el PR de `fix/contract-findings`. Mientras tanto, las pruebas afectadas llevan `@pytest.mark.known_defect(motivo)` y salen como fallos esperados (`xfail`):
-
-- **Código de salida del prototipo.** Con almacenes congelados, Ray puede cambiar a 1 el código de salida de `dtn` cuando la orden termina con llamadas pendientes. Una subida que imprimió su `track_id` terminó con 1 en 4 de 6 intentos, y un `play` que terminó con `failed` salió con 1 en lugar de 4. Afecta a las pruebas de `test_faults.py` contra el prototipo. Como es intermitente, la marca no es estricta y algunas pasan igual.
-- **El `op_id` de los errores anteriores a la operación.** El contrato dice que todo error lleva su identificador de operación (§ 2.1), pero las dos versiones lo dan como `null` cuando la operación no llegó a empezar: un error de configuración, ningún almacén en marcha y, en la nativa, `Forbidden`. Lo comprueba `test_errors_before_the_operation_carry_an_op_id`, que falla en las dos. Lo correcto es el código, así que se corrige el texto del contrato.
