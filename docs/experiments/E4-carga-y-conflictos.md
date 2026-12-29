@@ -53,6 +53,31 @@ Cinco nodos (S = 5, N = 3) levantados con `cluster.sh`, cada uno en su contenedo
 | C: subidas simultáneas a una retirada | Unas terminan bien y otras con `Conflict`; en los dos casos la pista no se ve al acabar la ronda | Depende de si la consulta de lápidas ocurre antes o después |
 | C: el oyente de la pista retirada | Termina sin cortes; después, volver a reproducirla da `NotFound` | Una reproducción empezada termina normalmente |
 
+### Predicciones de la ampliación
+
+Tras la primera ejecución se compararon los casos con lo que debía cubrir el experimento y faltaban cuatro cosas: oyentes con pistas distintas, cómo se reparte la carga entre almacenes, cuánto tarda un rechazo y la sobrecarga con un nodo apagado. Estas predicciones se escribieron el 29 de diciembre, antes de programar y medir esos casos, pero conociendo ya los resultados de los demás.
+
+| Caso | Carga |
+|---|---|
+| D8, D32 | Como L8 y L32, pero cada oyente reproduce una pista distinta |
+| S32K | Como S32, con el almacén que guarda más fragmentos de la pista apagado (`kill`) desde el principio hasta que acaba la carga. Quedan 32 plazas |
+| S8B, S32B | Como S8 y S32, con los clientes sin límite de reintentos (`DTN_RETRY_BUDGET=100`). Es el control: muestra qué evita el presupuesto |
+
+| Medida | Predicción | Por qué |
+|---|---|---|
+| D8 y D32: cortes | 0 | Es la misma cantidad de lecturas que en L8 y L32 |
+| D32: tiempo hasta sonar | Parecido al de L32 (entre la mitad y el doble) | En L32 parece mandar la CPU de la máquina, no qué pista se pide |
+| D32: reparto de lecturas | El almacén más cargado sirve menos del 30 % (lo ideal es el 20 %) | Con cientos de objetos, el orden de colocación se promedia |
+| L32: reparto de lecturas | Los cinco almacenes sirven lecturas, y el más cargado menos del 40 % | Cada fragmento tiene su propia colocación, así que una pista no vive en tres almacenes. Son solo unos 15 objetos y el reparto es peor que en D32 |
+| Tiempo de un rechazo, visto por el cliente, en S8 | Mediana menor que la de una lectura servida | El almacén rechaza sin tocar el disco ni enviar datos |
+| Tiempo de un rechazo en S32 | Mediana por debajo de 50 ms | Lo que tarde será de la CPU compartida y no del almacén |
+| Intentos de más que no siguen a un rechazo, en S8 y S32 | Menos del 20 % de las lecturas | Es lo que limita el presupuesto |
+| S32K: errores | Menos del 1 %, y solo `Unavailable` | De cada fragmento quedan al menos dos copias |
+| S32K: el oyente | Sin cortes | Tiene 16 s de búfer |
+| S32K: lecturas por segundo | Más del 50 % de las de S32 | Queda el 80 % de las plazas y se pierde tiempo esperando al almacén apagado |
+| S8B: amplificación | Mayor que en S8 | Nada frena las duplicaciones |
+| Datos incorrectos, en todos los casos | 0 | Cada lectura comprueba el hash |
+
 ## Configuración
 
 Todos los parámetros con su valor por defecto: `DTN_STORE_CONCURRENCY=8`, `DTN_RETRY_BUDGET=0.2`, `DTN_HEDGE_MIN_MS=20`, `DTN_TIMEOUT_MIN_MS=200`, `DTN_TIMEOUT_MAX_MS=2000`.
