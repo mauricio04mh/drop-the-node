@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
+	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
 	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
 	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
@@ -34,16 +35,34 @@ func listen(ctx context.Context, u user, track string) (playback.Summary, error)
 	return s.Wait(), nil
 }
 
-// counters are those of the five stores together.
-type counters struct{ rejected, copied, rounds int64 }
+// usage is what the stores did between two moments, all together except for
+// the reads.
+type usage struct {
+	peak             int // requests that one store had at once, sampled
+	rejected, copied int64
+	reads            map[string]int64 // objects served by each store
+}
 
-// watch samples the stores until stop is called, which returns the most
-// requests one of them had at once and what the counters grew meanwhile.
-func watch(t *testing.T) (stop func() (peak int, grown counters)) {
+// busiest is the part of the reads that the most loaded store served.
+func (u usage) busiest() float64 {
+	var most, total int64
+	for _, n := range u.reads {
+		most, total = max(most, n), total+n
+	}
+	return float64(most) / float64(max(1, total))
+}
+
+// watch samples the stores until stop is called. It leaves out those that the
+// test is going to turn off.
+func watch(t *testing.T, except ...string) (stop func() usage) {
 	t.Helper()
 	conns, _ := connectAs(t, "admin")
-	all := func() (peak int, c counters) {
+	all := func() usage {
+		u := usage{reads: map[string]int64{}}
 		for name, conn := range conns {
+			if slices.Contains(except, name) {
+				continue
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			st, err := conn.Stats(ctx, rpc.Call{OpID: "e2e-stats", Attempt: 1})
 			cancel()
@@ -51,15 +70,15 @@ func watch(t *testing.T) (stop func() (peak int, grown counters)) {
 				t.Errorf("stats of %s: %v", name, err) // answered even when saturated
 				continue
 			}
-			peak = max(peak, st.InFlight)
-			c.rejected += st.RejectedForeground
-			c.copied += st.Repair.Copied
-			c.rounds += st.Repair.Rounds
+			u.peak = max(u.peak, st.InFlight)
+			u.rejected += st.RejectedForeground
+			u.copied += st.Repair.Copied
+			u.reads[name] = st.Calls["get"].Results["ok"]
 		}
-		return peak, c
+		return u
 	}
-	_, before := all()
-	var peak int
+	before := all()
+	peak := 0
 	quit, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
@@ -68,30 +87,49 @@ func watch(t *testing.T) (stop func() (peak int, grown counters)) {
 			case <-quit:
 				return
 			case <-time.After(50 * time.Millisecond):
-				p, _ := all()
-				peak = max(peak, p)
+				peak = max(peak, all().peak)
 			}
 		}
 	}()
-	return func() (int, counters) {
+	return func() usage {
 		close(quit)
 		<-done
-		_, after := all()
-		return peak, counters{after.rejected - before.rejected, after.copied - before.copied, after.rounds - before.rounds}
+		u := all()
+		u.peak = peak
+		u.rejected -= before.rejected
+		u.copied -= before.copied
+		for name := range u.reads {
+			u.reads[name] -= before.reads[name]
+		}
+		return u
 	}
 }
 
-// Many listen to the same track at once, while someone uploads and someone
-// searches: nobody notices the others.
+// Many listen at once, all to the same track (L) or each to a different one
+// (D), while someone uploads and someone searches: nobody notices the others,
+// and no store carries much more than its part.
 func TestLoad(t *testing.T) {
 	disposable(t, nil)
 	uploader, searcher := newUser(t, "uploader", nil), newUser(t, "listener", nil)
-	track, err := uploader.Upload(t.Context(), tone(t, t.TempDir(), 24), metadata("popular"))
-	if err != nil {
-		t.Fatal(err)
+	const most = 32
+	tracks := make([]string, most) // the first one is the popular one
+	for i := range tracks {
+		title := fmt.Sprintf("catalogue %d", i)
+		if i == 0 {
+			title = "popular"
+		}
+		var err error
+		if tracks[i], err = uploader.Upload(t.Context(), tone(t, t.TempDir(), 24), metadata(title)); err != nil {
+			t.Fatal(err)
+		}
 	}
-	for _, n := range []int{1, 8, 32} {
-		t.Run(fmt.Sprintf("L%d", n), func(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		n        int
+		distinct bool
+	}{{"L1", 1, false}, {"L8", 8, false}, {"D8", 8, true}, {"L32", most, false}, {"D32", most, true}} {
+		n := c.n
+		t.Run(c.name, func(t *testing.T) {
 			listeners := make([]user, n)
 			for i := range listeners {
 				listeners[i] = newUser(t, "listener", nil)
@@ -111,7 +149,7 @@ func TestLoad(t *testing.T) {
 					}
 					started := time.Now()
 					// Not ctx: an upload under way is finished, not cut.
-					if _, err := uploader.Upload(t.Context(), song, metadata(fmt.Sprintf("background %d %d", n, i))); err != nil {
+					if _, err := uploader.Upload(t.Context(), song, metadata(fmt.Sprintf("background %s %d", c.name, i))); err != nil {
 						t.Errorf("upload under load: %v", err)
 						return
 					}
@@ -135,6 +173,10 @@ func TestLoad(t *testing.T) {
 			var wg sync.WaitGroup
 			summaries := make([]playback.Summary, n)
 			for i, u := range listeners {
+				track := tracks[0]
+				if c.distinct {
+					track = tracks[i]
+				}
 				wg.Go(func() {
 					s, err := listen(t.Context(), u, track)
 					if err != nil {
@@ -146,7 +188,7 @@ func TestLoad(t *testing.T) {
 			wg.Wait()
 			cancel()
 			others.Wait()
-			peak, grown := stop()
+			did := stop()
 
 			finished, stalls, first, extra := 0, 0, 0, 0
 			var starts []time.Duration
@@ -162,17 +204,18 @@ func TestLoad(t *testing.T) {
 				extra += listeners[i].attempts.extra
 			}
 			report(t, map[string]any{
-				"case": t.Name(), "listeners": n, "finished": finished, "stalls": stalls,
+				"case": t.Name(), "listeners": n, "distinct_tracks": c.distinct,
+				"reads_by_store": did.reads, "busiest_store": did.busiest(), "finished": finished, "stalls": stalls,
 				"start_ms_p50": quantile(starts, 0.5), "start_ms_max": quantile(starts, 1),
-				"reads": first, "extra_attempts": extra, "rejected": grown.rejected, "peak_in_flight": peak,
+				"reads": first, "extra_attempts": extra, "rejected": did.rejected, "peak_in_flight": did.peak,
 				"uploads": len(uploads), "upload_ms_p50": quantile(uploads, 0.5), "upload_ms_max": quantile(uploads, 1),
 				"searches": len(searches), "search_ms_p50": quantile(searches, 0.5), "search_ms_p95": quantile(searches, 0.95),
 			})
 			if finished != n || stalls != 0 {
 				t.Errorf("%d of %d finished, with %d stalls", finished, n, stalls)
 			}
-			if peak > storeConcurrency {
-				t.Errorf("a store had %d requests at once", peak)
+			if did.peak > storeConcurrency {
+				t.Errorf("a store had %d requests at once", did.peak)
 			}
 		})
 	}
@@ -182,6 +225,7 @@ func TestLoad(t *testing.T) {
 type reading struct {
 	latencies []time.Duration
 	errors    map[string]int
+	wrong     int // served, with bytes that are not those of the object
 	took      time.Duration
 	attempts  *attempts
 }
@@ -194,7 +238,7 @@ func (r reading) amplification() float64 {
 
 // hammer keeps parallel reads per client under way, each with the time that
 // playback gives to one attempt.
-func hammer(t *testing.T, clients []user, parallel int, ids []string, d time.Duration) reading {
+func hammer(t *testing.T, clients []user, parallel int, objectIDs []string, d time.Duration) reading {
 	t.Helper()
 	out := reading{errors: map[string]int{}, attempts: &attempts{suspects: map[string]int{}}}
 	var mu sync.Mutex
@@ -206,7 +250,8 @@ func hammer(t *testing.T, clients []user, parallel int, ids []string, d time.Dur
 				for time.Since(started) < d {
 					ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 					one := time.Now()
-					_, err := u.stores.Get(ctx, "e2e-overload", ids[rand.IntN(len(ids))])
+					id := objectIDs[rand.IntN(len(objectIDs))]
+					data, err := u.stores.Get(ctx, "e2e-overload", id)
 					cancel()
 					took := time.Since(one)
 					mu.Lock()
@@ -214,6 +259,9 @@ func hammer(t *testing.T, clients []user, parallel int, ids []string, d time.Dur
 						out.errors[string(dtnerr.ClassOf(err))]++
 					} else {
 						out.latencies = append(out.latencies, took)
+						if ids.Of(data) != id {
+							out.wrong++
+						}
 					}
 					mu.Unlock()
 				}
@@ -227,7 +275,7 @@ func hammer(t *testing.T, clients []user, parallel int, ids []string, d time.Dur
 		a.mu.Lock()
 		out.attempts.first += a.first
 		out.attempts.extra += a.extra
-		out.attempts.saturated += a.saturated
+		out.attempts.rejections = append(out.attempts.rejections, a.rejections...)
 		for why, n := range a.suspects {
 			out.attempts.suspects[why] += n
 		}
@@ -240,7 +288,7 @@ func hammer(t *testing.T, clients []user, parallel int, ids []string, d time.Dur
 // store is not taken for a lost one, whoever is listening does not notice, and
 // afterwards everything is as before (F16 and F17).
 func TestOverload(t *testing.T) {
-	disposable(t, nil)
+	_, names := disposable(t, nil)
 	uploader := newUser(t, "uploader", nil)
 	track, err := uploader.Upload(t.Context(), tone(t, t.TempDir(), 60), metadata("overload"))
 	if err != nil {
@@ -256,13 +304,22 @@ func TestOverload(t *testing.T) {
 	for _, s := range objects.DecodeObject(raw).Manifest.Segments {
 		segments = append(segments, s.ID)
 	}
+	held := map[string]int{} // segments that each store has to have
+	for _, id := range segments {
+		for _, name := range placement.Order(id, names)[:replicas] {
+			held[name]++
+		}
+	}
+	victim := slices.MaxFunc(names, func(a, b string) int { return held[a] - held[b] })
 	const parallel, during = 8, 15 * time.Second
 	show := func(name string, clients int, r reading, more map[string]any) {
 		line := map[string]any{
 			"case": name, "clients": clients, "reads_in_flight": clients * parallel, "served": len(r.latencies),
 			"served_per_s": r.perSecond(), "errors": r.errors, "ms_p50": quantile(r.latencies, 0.5),
 			"ms_p95": quantile(r.latencies, 0.95), "ms_p99": quantile(r.latencies, 0.99),
-			"amplification": r.amplification(), "saturated_answers": r.attempts.saturated, "suspects": r.attempts.suspects,
+			"wrong": r.wrong, "amplification": r.amplification(), "extra_attempts": r.attempts.extra, "suspects": r.attempts.suspects,
+			"rejections": len(r.attempts.rejections), "rejection_ms_p50": quantile(r.attempts.rejections, 0.5),
+			"rejection_ms_p95": quantile(r.attempts.rejections, 0.95), "rejection_ms_p99": quantile(r.attempts.rejections, 0.99),
 		}
 		for k, v := range more {
 			line[k] = v
@@ -270,16 +327,35 @@ func TestOverload(t *testing.T) {
 		report(t, line)
 	}
 
-	for _, n := range []int{1, 8, 32} {
-		t.Run(fmt.Sprintf("S%d", n), func(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		n      int
+		budget string // DTN_RETRY_BUDGET, if not the default
+		kill   bool   // a node is off all along
+	}{{"S1", 1, "", false}, {"S8", 8, "", false}, {"S32", 32, "", false},
+		{"S8B", 8, "100", false}, {"S32B", 32, "100", false}, {"S32K", 32, "", true}} {
+		n := c.n
+		t.Run(c.name, func(t *testing.T) {
+			if c.budget != "" {
+				t.Setenv("DTN_RETRY_BUDGET", c.budget)
+			}
 			clients := make([]user, n)
 			for i := range clients {
 				clients[i] = newUser(t, "listener", nil)
 			}
 			listener := newUser(t, "listener", nil)
-			stop := watch(t)
+			after := newUser(t, "listener", nil)
+			var off []string
+			if c.kill {
+				off = []string{victim}
+				// Back in less than DTN_STORE_LOST_SECONDS: nothing to repair.
+			}
+			stop := watch(t, off...)
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 			defer cancel()
+			if c.kill {
+				cluster(t, "kill", victim)
+			}
 			var heard playback.Summary
 			var wg sync.WaitGroup
 			wg.Go(func() {
@@ -289,11 +365,15 @@ func TestOverload(t *testing.T) {
 				}
 			})
 			r := hammer(t, clients, parallel, segments, during)
-			calm := hammer(t, []user{newUser(t, "listener", nil)}, parallel, segments, 5*time.Second)
+			if c.kill {
+				cluster(t, "start", victim)
+			}
+			calm := hammer(t, []user{after}, parallel, segments, 5*time.Second)
 			wg.Wait()
-			peak, grown := stop()
+			did := stop()
 			show(t.Name(), n, r, map[string]any{
-				"rejected": grown.rejected, "peak_in_flight": peak, "repair_copies": grown.copied, "repair_rounds": grown.rounds,
+				"rejected": did.rejected, "peak_in_flight": did.peak, "repair_copies": did.copied, "off": off,
+				"reads_by_store": did.reads, "busiest_store": did.busiest(),
 				"listener": heard.Outcome, "listener_stalls": heard.Stalls, "listener_start_s": heard.TimeToStart,
 			})
 			show(t.Name()+"/after", 1, calm, nil)
@@ -306,11 +386,19 @@ func TestOverload(t *testing.T) {
 			if len(calm.errors) != 0 {
 				t.Errorf("after the overload: %v", calm.errors)
 			}
-			if peak > storeConcurrency {
-				t.Errorf("a store had %d requests at once", peak)
+			if did.peak > storeConcurrency {
+				t.Errorf("a store had %d requests at once", did.peak)
 			}
-			if grown.copied != 0 {
-				t.Errorf("%d copies: a busy store was given for lost", grown.copied)
+			if r.wrong+calm.wrong != 0 {
+				t.Errorf("%d reads with the wrong bytes", r.wrong+calm.wrong)
+			}
+			if !c.kill && did.copied != 0 {
+				t.Errorf("%d copies: a busy store was given for lost", did.copied)
+			}
+			// What the budget promises: only a rejection, or a store that does
+			// not answer, adds attempts beyond it.
+			if limit := n*20 + len(r.latencies)/5 + len(r.attempts.rejections) + total(r.attempts.suspects); c.budget == "" && r.attempts.extra > limit {
+				t.Errorf("%d attempts more than reads, and the budget allows %d", r.attempts.extra, limit)
 			}
 			if heard.Outcome != "finished" || heard.Stalls != 0 {
 				t.Errorf("the listener: %+v", heard)
@@ -344,7 +432,7 @@ func TestUploadBurst(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	peak, grown := stop()
+	did := stop()
 	has := holders(t, conns)
 	if len(has) != len(names) {
 		t.Fatalf("only %d inventories", len(has))
@@ -373,7 +461,7 @@ func TestUploadBurst(t *testing.T) {
 	report(t, map[string]any{
 		"case": t.Name(), "uploads": n, "failed": failed.Load(), "ms_p50": quantile(took, 0.5), "ms_max": quantile(took, 1),
 		"objects": len(all), "short_of_replicas": short, "misplaced": misplaced,
-		"rejected": grown.rejected, "peak_in_flight": peak, "suspects": suspects,
+		"rejected": did.rejected, "peak_in_flight": did.peak, "suspects": suspects,
 	})
 	if short != 0 {
 		t.Errorf("%d of %d objects lack replicas", short, len(all))
@@ -381,7 +469,14 @@ func TestUploadBurst(t *testing.T) {
 	if misplaced != 0 && len(suspects) == 0 {
 		t.Errorf("%d of %d objects are out of place and no store was suspect", misplaced, len(all))
 	}
-	if peak > storeConcurrency {
-		t.Errorf("a store had %d requests at once", peak)
+	if did.peak > storeConcurrency {
+		t.Errorf("a store had %d requests at once", did.peak)
 	}
+}
+
+func total(counts map[string]int) (n int) {
+	for _, c := range counts {
+		n += c
+	}
+	return n
 }

@@ -61,12 +61,12 @@ func newUser(t *testing.T, who string, history *client.History) user {
 // objects. The first attempt of each read is the work asked for; the rest is
 // what retries and hedges add to it.
 type attempts struct {
-	mu        sync.Mutex
-	first     int
-	extra     int
-	saturated int            // answers
-	suspects  map[string]int // by reason
-	wrote     chan struct{}  // a write has just ended
+	mu         sync.Mutex
+	first      int
+	extra      int
+	rejections []time.Duration // how long each "saturated" took to arrive
+	suspects   map[string]int  // by reason
+	wrote      chan struct{}   // a write has just ended
 }
 
 func (a *attempts) Enabled(context.Context, slog.Level) bool { return true }
@@ -96,7 +96,7 @@ func (a *attempts) Handle(_ context.Context, r slog.Record) error {
 			a.extra++
 		}
 		if v["result"].String() == "Saturated" {
-			a.saturated++
+			a.rejections = append(a.rejections, time.Duration(v["ms"].Float64()*float64(time.Millisecond)))
 		}
 	}
 	return nil
