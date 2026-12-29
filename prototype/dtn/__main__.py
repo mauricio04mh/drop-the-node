@@ -1,5 +1,3 @@
-import sys
+from dtn.cli import exit_with, main
 
-from dtn.cli import main
-
-sys.exit(main())
+exit_with(main())

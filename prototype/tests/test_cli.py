@@ -2,6 +2,9 @@
 
 import io
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -224,3 +227,16 @@ def test_default_client_logs_the_whole_configuration(monkeypatch):
         logging.getLogger("dtn.cli").removeHandler(handler)
     config = next(m for m in records if m.startswith("config "))
     assert "num_stores" in config and "buffer_seconds" in config and "namespace=" in config
+
+
+def test_the_exit_code_is_the_one_the_command_decided():
+    """Something that runs at exit, as Ray does when it shuts down, cannot change it."""
+    script = (
+        "import atexit, os\n"
+        "atexit.register(lambda: os._exit(1))\n"
+        "from dtn.cli import exit_with\n"
+        "print('done')\n"
+        "exit_with(0)\n"
+    )
+    p = subprocess.run([sys.executable, "-c", script], cwd=Path(__file__).parents[1], capture_output=True, text=True)
+    assert (p.returncode, p.stdout) == (0, "done\n"), p.stderr

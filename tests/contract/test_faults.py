@@ -8,16 +8,7 @@ import pytest
 
 from cli import NOT_FOUND, OK, SHORT, STORES, UNAVAILABLE
 
-pytestmark = [
-    pytest.mark.faults,
-    # Intermittent, so not strict: some runs pass anyway.
-    pytest.mark.known_defect(
-        "with frozen stores, Ray can turn the prototype's exit code into 1 when dtn exits with calls still "
-        "pending; fixed in fix/contract-findings",
-        target="prototype",
-        strict=False,
-    ),
-]
+pytestmark = pytest.mark.faults
 
 
 def test_with_two_stores_down_everything_works(dtn, faults, audio, tag):
