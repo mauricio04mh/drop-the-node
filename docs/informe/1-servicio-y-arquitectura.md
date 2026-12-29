@@ -37,7 +37,7 @@ Se toleran (ver «Qué debe hacer el sistema», «Modelo de fallos»): caídas d
 
 ### Garantías y dónde se cumplen
 
-Cada garantía tiene su tipo (principio P10): **Corrección** se cumple siempre que se cumplan los supuestos; **Objetivo** es lo que se persigue y se mide; **Límite** es lo que el sistema declara que no hace; **Supuesto** es lo que se da por cierto. La columna «Dónde se cumple» nombra la función y el archivo que la hacen cumplir. Están todas las tablas de garantías de decisions.md, con su sección entre paréntesis, y las de las operaciones de contract.md (§ 3) que no repiten ninguna de ellas, salvo dos grupos que no son de la versión nativa: las del panel web, que solo tiene el prototipo, y el supuesto de que los procesos de Ray no fallan.
+Cada garantía tiene su tipo (principio P10): **Corrección** se cumple siempre que se cumplan los supuestos; **Objetivo** es lo que se persigue y se mide; **Límite** es lo que el sistema declara que no hace; **Supuesto** es lo que se da por cierto. La columna «Dónde se cumple» nombra la función y el archivo que la hacen cumplir. Están todas las tablas de garantías de decisions.md, con su sección entre paréntesis, y las de las operaciones de contract.md (§ 3) que no repiten ninguna de ellas, salvo el supuesto de que los procesos de Ray no fallan, que no es de la versión nativa.
 
 #### Replicación y lectura
 
@@ -55,7 +55,7 @@ Cada garantía tiene su tipo (principio P10): **Corrección** se cumple siempre 
 | G10 | Límite | Si ninguna réplica de un fragmento responde durante `DTN_GIVE_UP_SECONDS`, la reproducción termina con `Unavailable`. | `Session.read`: reintenta con espera exponencial y variación aleatoria hasta `giveUp`. |
 | G11 | Límite | Si un fragmento no existe en ningún almacén, la reproducción termina enseguida con `NotFound`. | `Session.read`, caso `ClassNotFound`. |
 | G12 | Semántica | Retirar una pista mientras suena no interrumpe la reproducción: termina normalmente. (contract.md, § 3.3) | Las lápidas solo se consultan antes de empezar, en `Client.openTrack`; la sesión (`internal/playback/session.go`) solo lee segmentos con `GetTraced` y nunca vuelve a mirarlas. |
-| G13 | Corrección | El tiempo en pausa nunca cuenta como corte, y pausar no cambia el audio entregado. (contract.md, § 3.3) | `Session.Pause` marca la pausa y guarda el corte en curso (`stallCarry`); mientras dura, `Session.pull` entrega silencio sin avanzar la posición ni abrir cortes, y `Session.feed` sigue entregando los mismos segmentos en el mismo orden. La pausa es una función de la biblioteca: `dtn` no tiene orden para pausar. |
+| G13 | Corrección | El tiempo en pausa nunca cuenta como corte, y pausar no cambia el audio entregado. (contract.md, § 3.3) | `Session.Pause` marca la pausa y guarda el corte en curso (`stallCarry`); mientras dura, `Session.pull` entrega silencio sin avanzar la posición ni abrir cortes, y `Session.feed` sigue entregando los mismos segmentos en el mismo orden. La pausa es una función de la biblioteca: `dtn` no tiene orden para pausar, y el panel la usa (`Panel.Handler`, `/api/pause`). |
 | G14 | Límite | Una lectura que ya estaba fallando sigue contando `DTN_GIVE_UP_SECONDS` durante la pausa: la sesión puede terminar con `failed` en pausa. (contract.md, § 3.3) | `Session.read` cuenta su plazo (`giveUp`) con el reloj, sin mirar si la sesión está en pausa. |
 | G15 | Corrección | Con como mucho 2 almacenes caídos, nunca se responde `NotFound` para una pista confirmada y no retirada. («Cuándo se responde «no existe» y cuándo «no disponible»») | `Cluster.GetTraced`: `NotFound` solo si se probó todo el orden y los que no dijeron «no lo tengo» son menos de N (`certain`). |
 | G16 | Objetivo | Los intentos de un cliente no superan sus primeras peticiones en más de `DTN_RETRY_BUDGET` (0,2) más un mínimo de 10 cada 10 s, salvo los reintentos ya espaciados. («Qué hace un almacén cuando está al máximo de peticiones») | `budget` (`internal/cluster/budget.go`): `sent`, `spent` y `allows`; sin presupuesto, `GetTraced` y `Put` esperan `backoff` en vez de duplicar. |
@@ -78,7 +78,7 @@ Cada garantía tiene su tipo (principio P10): **Corrección** se cumple siempre 
 | N.º | Tipo | Garantía | Dónde se cumple |
 |---|---|---|---|
 | G25 | Corrección | Con como mucho 2 almacenes caídos, la búsqueda devuelve todas las pistas confirmadas y no retiradas. («Dónde viven los metadatos de cada pista») | `scatter` (`internal/cluster/scatter.go`) pregunta a los 5; `Store.Search` filtra con `objects.Matches`; `Client.search` une, quita repetidos y marca `Complete` si `len(unreachable) < N`. |
-| G26 | Supuesto | Los metadatos no se editan. («Dónde viven los metadatos de cada pista») | No existe la operación: `parse` (`cmd/dtn`) solo admite `upload`, `search`, `list`, `play` y `withdraw`. Un objeto no se puede cambiar: `Store.PutFrom` solo guarda bytes cuyo hash es su identificador. |
+| G26 | Supuesto | Los metadatos no se editan. («Dónde viven los metadatos de cada pista») | No existe la operación: `parse` (`cmd/dtn`) solo admite `upload`, `search`, `list`, `play`, `withdraw` y `panel`, y el panel no sube ni retira. Un objeto no se puede cambiar: `Store.PutFrom` solo guarda bytes cuyo hash es su identificador. |
 | G27 | Corrección | El mismo contenido de un manifiesto o una lápida produce siempre el mismo identificador, lo escriba quien lo escriba y con la implementación que sea. («Cómo se escriben los manifiestos y las lápidas») | `canon.Encode` (`internal/canon/canon.go`), `objects.EncodeManifest` y `EncodeTombstone`; `objects.DecodeObject` solo reconoce los bytes que esas funciones producen. Comprobado contra vectores del prototipo (`internal/testvectors`). |
 | G28 | Corrección | El mismo título, artista o motivo con otra composición Unicode o con espacios en los extremos produce el mismo identificador. («Cómo se normalizan los textos de una pista») | `objects.NormalizeText` (NFC y sin espacios en los extremos), aplicada por `ValidateText` y `ValidateMetadata` antes de construir el manifiesto o la lápida. |
 | G29 | Corrección | El resultado de una búsqueda no depende del orden en que respondan los almacenes. («Cómo se busca una pista») | `Client.search`: une en mapas y ordena por artista, título e identificador. |
@@ -149,6 +149,15 @@ Cada garantía tiene su tipo (principio P10): **Corrección** se cumple siempre 
 | G74 | Límite | No hay cuotas: un `uploader` puede llenar los discos dentro de los límites de cada subida. | Solo `DTN_MAX_UPLOAD_BYTES` y `DTN_MAX_UPLOAD_SECONDS` (`Client.snapshot`, `media.Tools.Check`). |
 | G75 | Supuesto | Un almacén autenticado no miente, y la clave de la autoridad no sale de la máquina anfitriona. | Fuera del código: `cluster.sh` guarda la clave en `deploy/certs` y entrega a cada nodo solo la suya. |
 
+#### Panel web
+
+| N.º | Tipo | Garantía | Dónde se cumple |
+|---|---|---|---|
+| G76 | Corrección | Los eventos que muestra la página son los de la sesión, en orden y con el mismo contenido que `dtn play --json`. («Cómo se usa el sistema desde un navegador») | `Panel.playback` devuelve `Session.Events()` desde el cursor `since`, codificados con el mismo `Event.MarshalJSON` que `dtn play --json` (`internal/panel/panel.go`). |
+| G77 | Corrección | Detener una reproducción desde el panel libera el decodificador y la salida de audio, y deja el resumen. («Cómo se usa el sistema desde un navegador») | `Panel.stop` llama a `Session.Stop` y espera a `Session.Wait`: `Session.end` cancela el decodificador y `Session.release` cierra la salida. Después, `Panel.playback` devuelve `Session.Summary()`. |
+| G78 | Supuesto | Quien tiene acceso a la propia máquina es de confianza: el panel no tiene usuarios ni contraseñas. («Cómo se usa el sistema desde un navegador») | `Panel.Serve` escucha solo en `127.0.0.1`; `Panel.Handler` rechaza otra dirección, otro `Host` y las órdenes sin la cabecera `X-DTN-Panel` (`panel_test.go`). |
+| G79 | Límite | Una sola reproducción a la vez por panel. («Cómo se usa el sistema desde un navegador») | `Panel.play` detiene la sesión en curso antes de abrir otra. |
+
 ### Valores que usan las garantías
 
 | Variable | Valor | Para qué |
@@ -184,7 +193,7 @@ Un **nodo** es un contenedor con su red, su IP fija en `dtn-net` (`10.77.0.11` a
 |---|---|---|---|---|
 | Supervisor (`dtn-node`) | Cada nodo, PID 1 | 5 | `cmd/dtn-node` | Arranca el almacén, espera a que termine y lo relanza con espera creciente. |
 | Almacén (`dtn-store`) | Cada nodo, hijo del supervisor, `:7400` | 5 | `cmd/dtn-store`, `internal/store`, `internal/rpc`, `internal/repair` | Guarda objetos en su disco, comprueba hashes y papeles, repara y limpia sus copias. |
-| Orden `dtn` | Máquina anfitriona | Uno por orden | `cmd/dtn`, `internal/client`, `internal/cluster`, `internal/detector`, `internal/playback` | Sube, busca, reproduce y retira; decide a qué almacenes pedir cada cosa. |
+| Orden `dtn` | Máquina anfitriona | Uno por orden | `cmd/dtn`, `internal/client`, `internal/cluster`, `internal/detector`, `internal/playback` | Sube, busca, reproduce y retira; decide a qué almacenes pedir cada cosa. `dtn panel` además sirve una página en `127.0.0.1` (3.9). |
 | `ffmpeg` / `ffprobe` | Máquina anfitriona, hijos de `dtn` | Los que lanza cada subida o reproducción | `internal/media`, `internal/playback` | Comprueba y recodifica al subir; decodifica al reproducir. |
 | Administración (`dtn-admin`) | Contenedor de usar y tirar en `dtn-net` | Uno por orden | `cmd/dtn-admin` | `status`, `stats` y `trace`. |
 | `cluster.sh`, `dtn-certs`, Docker, `dtn-faults` | Máquina anfitriona | — | `deploy/cluster.sh`, `cmd/dtn-certs`, `deploy/Dockerfile` | Herramientas del operador: crear nodos y certificados, provocar fallos, reunir registros. |
@@ -200,6 +209,7 @@ Todas las conexiones de red entre procesos del sistema son gRPC sobre TLS mutuo 
 | Almacén | Los otros 4 | Una conexión persistente con cada uno: `ping` de los sondeos, `survey` en cada ronda de reparación y `put` al reponer una réplica. Al arrancar, una conexión breve para comprobar nombre, S y N. |
 | Supervisor | Almacén | Proceso padre e hijo: arranque, espera y relanzamiento. |
 | `dtn` | `ffmpeg` | Al subir, archivos en una carpeta temporal; al reproducir, tuberías. |
+| Navegador de la misma máquina | `dtn panel` | HTTP en `127.0.0.1`: la página, la lista de pistas, el estado de los almacenes y los eventos de la reproducción (G78). |
 | `cluster.sh`, `dtn-faults` | Contenedores y su red | Fuera del sistema: `docker kill`/`start`, señales al almacén, `tc netem` y `nft`. |
 
 Todos los procesos leen el mismo archivo de miembros, `deploy/members.json`, con la dirección de cada almacén.
@@ -372,6 +382,25 @@ Cada perfil sigue el mismo orden: responsabilidad, dónde corre, entradas y sali
 **Si falla él.** Ninguna operación del sistema depende de él.
 
 **Si falla aquello de lo que depende.** `stats` y `status` muestran qué almacenes no respondieron.
+
+### 3.9 Panel web (`dtn panel`, `internal/panel`)
+
+| | |
+|---|---|
+| **Responsabilidad** | Mostrar en un navegador de la misma máquina el estado de los almacenes y la reproducción en curso, y dejar buscar, reproducir, pausar y detener. No añade ninguna garantía al sistema: todo se puede hacer con `dtn` y `cluster.sh`. |
+| **Dónde corre** | Dentro del proceso `dtn panel`, en la máquina anfitriona; escucha en `127.0.0.1` (puerto 8410 por defecto). |
+| **Entradas y salidas** | Entran las peticiones HTTP de la página; salen la página (HTML y JavaScript incrustados en el programa) y JSON con las pistas, el estado de los almacenes y los eventos de la sesión. |
+| **Estado propio** | La sesión de reproducción en curso, una a la vez. |
+| **Depende de** | La biblioteca del cliente (3.4), el motor de reproducción (3.6) y una conexión por almacén para preguntar `ping`, con el certificado y el papel con los que se arrancó. Reproduce sin sonido (`playback.Headless`). |
+| **Protocolo** | HTTP en `127.0.0.1` hacia el navegador; hacia los almacenes, el mismo gRPC que `dtn`. |
+
+**Cómo decide.** La página pide los eventos con un cursor cada 250 ms (`/api/playback?since=N`) y el estado de los almacenes cada 2 s (`Panel.system`, un `ping` a cada uno a la vez). Reproducir otra pista detiene la que suena (`Panel.play`). La tira de segmentos se pinta con el almacén de cada `segment_received`, y se resalta el que entregó el último.
+
+**Por qué así.** Usa el mismo motor que `dtn play`, así que lo que se ve es lo que se mide. No sube, no retira y no provoca fallos, para no necesitar más permisos que el papel con el que se arranca («Cómo se usa el sistema desde un navegador»).
+
+**Si falla él.** Cae el panel con la reproducción que llevaba; los almacenes no lo notan.
+
+**Si falla aquello de lo que depende.** Un almacén que no responde al `ping` aparece como «no responde». Una búsqueda o una reproducción fallan como en `dtn`, y la página muestra la clase de error y el `op_id`.
 
 ---
 
