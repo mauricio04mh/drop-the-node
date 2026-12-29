@@ -1,0 +1,12 @@
+MS      PROCESS    EVENT             ATTEMPT  DETAIL
+0.0     client#    operation                  args={"track_id":"49b38fc8a755172fcc4005f4ec49e14c941b3ac75e477d5a5861a9474c163a93"} operation=play pid=19068
+0.7     store-2#1  request           1        call=get caller=listener/listener id=49b38fc8a7… peer=10.77.0.1:47074 priority=foreground
+0.7     store-2#1  response          1        call=get caller=listener/listener id=49b38fc8a7… ms=0.037 peer=10.77.0.1:47074 priority=foreground result=NotFound
+1.3     client#    attempt           1        call=get ms=1.225 pid=19068 result=NotFound store=store-2
+1.7     store-1#1  request           2        call=get caller=listener/listener id=49b38fc8a7… peer=10.77.0.1:45344 priority=foreground
+1.7     store-1#1  response          2        call=get caller=listener/listener id=49b38fc8a7… ms=0.027 peer=10.77.0.1:45344 priority=foreground result=NotFound
+1.9     client#    attempt           2        call=get ms=0.597 pid=19068 result=NotFound store=store-1
+1796.1  client#    attempt           5        call=get ms=1392.823 pid=19068 result=Unavailable store=store-3
+1796.2  client#    attempt           3        call=get ms=1794.188 pid=19068 result=Unavailable store=store-5
+1796.3  client#    attempt           4        call=get ms=1593.452 pid=19068 result=Unavailable store=store-4
+1796.3  client#    operation failed           error=49b38fc8a755172fcc4005f4ec49e14c941b3ac75e477d5a5861a9474c163a93 not found in the stores that answered, but 3 did not operation=play pid=19068

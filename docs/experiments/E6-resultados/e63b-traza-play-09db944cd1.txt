@@ -1,0 +1,420 @@
+MS       PROCESS    EVENT       ATTEMPT  DETAIL
+0.0      client#    operation            args={"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098"} operation=play pid=19436
+0.6      store-1#1  request     1        call=get caller=listener/listener id=09db944cd1… peer=10.77.0.1:45932 priority=foreground
+1.1      store-1#1  response    1        call=get caller=listener/listener id=09db944cd1… ms=0.474 peer=10.77.0.1:45932 priority=foreground result=ok
+1.5      client#    attempt     1        call=get ms=1.413 pid=19436 result=ok store=store-1
+2.1      store-1#1  request     1        call=tombstones caller=listener/listener id=09db944cd1… peer=10.77.0.1:45932 priority=foreground
+2.1      store-1#1  response    1        call=tombstones caller=listener/listener id=09db944cd1… ms=0.016 peer=10.77.0.1:45932 priority=foreground result=ok
+2.3      client#    attempt     1        call=tombstones ms=0.523 pid=19436 result=ok store=store-1
+2.6      store-2#1  request     1        call=tombstones caller=listener/listener id=09db944cd1… peer=10.77.0.1:54768 priority=foreground
+2.6      store-2#1  response    1        call=tombstones caller=listener/listener id=09db944cd1… ms=0.089 peer=10.77.0.1:54768 priority=foreground result=ok
+2.8      client#    attempt     1        call=tombstones ms=0.941 pid=19436 result=ok store=store-2
+1795.0   client#    attempt     1        call=tombstones ms=1793.272 pid=19436 result=Unavailable store=store-5
+1795.1   client#    attempt     1        call=tombstones ms=1793.266 pid=19436 result=Unavailable store=store-3
+1795.1   client#    attempt     1        call=tombstones ms=1793.124 pid=19436 result=Unavailable store=store-4
+1795.9   client#    play start           pid=19436 segments=31 track=09db944cd1… withdrawal_checked=false
+1796.9   store-2#1  request     1        call=get caller=listener/listener id=5b81f51508… peer=10.77.0.1:54768 priority=foreground
+1796.9   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+1797.0   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.103 peer=10.77.0.1:45932 priority=foreground result=NotFound
+1797.1   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+1797.1   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.005 peer=10.77.0.1:45932 priority=foreground result=NotFound
+1797.1   store-1#1  request     1        call=get caller=listener/listener id=35b9b60289… peer=10.77.0.1:45932 priority=foreground
+1797.4   store-2#1  request     1        call=get caller=listener/listener id=f0cb37645c… peer=10.77.0.1:54768 priority=foreground
+1797.5   store-2#1  response    1        call=get caller=listener/listener id=f0cb37645c… ms=0.057 peer=10.77.0.1:54768 priority=foreground result=ok
+1797.7   store-1#1  request     1        call=get caller=listener/listener id=16e8121a15… peer=10.77.0.1:45932 priority=foreground
+1798.0   store-2#1  request     1        call=get caller=listener/listener id=4e0be2358a… peer=10.77.0.1:54768 priority=foreground
+1798.4   client#    attempt     1        call=get ms=2.386 pid=19436 result=NotFound store=store-1
+1798.6   client#    attempt     1        call=get ms=2.066 pid=19436 result=NotFound store=store-1
+1798.6   store-2#1  response    1        call=get caller=listener/listener id=5b81f51508… ms=1.727 peer=10.77.0.1:54768 priority=foreground result=ok
+1798.8   store-2#1  request     1        call=get caller=listener/listener id=2133f2f0f0… peer=10.77.0.1:54768 priority=foreground
+1799.4   store-2#1  response    1        call=get caller=listener/listener id=2133f2f0f0… ms=0.597 peer=10.77.0.1:54768 priority=foreground result=ok
+1799.7   store-1#1  request     1        call=get caller=listener/listener id=d9e97174df… peer=10.77.0.1:45932 priority=foreground
+1800.0   client#    attempt     1        call=get ms=3.905 pid=19436 result=ok store=store-2
+1800.1   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-2"} kind=source_switch pid=19436 segment=-1
+1800.1   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+1800.2   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+1800.8   store-2#1  response    1        call=get caller=listener/listener id=4e0be2358a… ms=2.731 peer=10.77.0.1:54768 priority=foreground result=ok
+1801.5   store-1#1  response    1        call=get caller=listener/listener id=d9e97174df… ms=1.836 peer=10.77.0.1:45932 priority=foreground result=ok
+1802.3   client#    attempt     1        call=get ms=5.884 pid=19436 result=ok store=store-2
+1803.1   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=2.984 peer=10.77.0.1:54768 priority=foreground result=NotFound
+1803.1   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=2.954 peer=10.77.0.1:54768 priority=foreground result=NotFound
+1803.2   store-1#1  response    1        call=get caller=listener/listener id=16e8121a15… ms=5.518 peer=10.77.0.1:45932 priority=foreground result=ok
+1803.4   store-1#1  response    1        call=get caller=listener/listener id=35b9b60289… ms=6.258 peer=10.77.0.1:45932 priority=foreground result=ok
+1804.5   client#    attempt     1        call=get ms=8.292 pid=19436 result=ok store=store-2
+1804.7   client#    attempt     2        call=get ms=6.12 pid=19436 result=NotFound store=store-2
+1804.8   client#    attempt     3        call=get ms=0.077 pid=19436 result=Unavailable store=store-3
+1804.8   client#    attempt     4        call=get ms=0.02 pid=19436 result=Unavailable store=store-5
+1804.9   client#    attempt     5        call=get ms=0.013 pid=19436 result=Unavailable store=store-4
+1804.9   client#    attempt     2        call=get ms=6.468 pid=19436 result=NotFound store=store-2
+1805.4   client#    attempt     1        call=get ms=9.123 pid=19436 result=ok store=store-1
+1805.7   client#    attempt     1        call=get ms=9.374 pid=19436 result=ok store=store-2
+1805.7   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-2"} kind=source_switch pid=19436 segment=5
+1805.8   client#    play event           data={"store":"store-2","wait_ms":8.6} kind=segment_received pid=19436 segment=5
+1805.8   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-2"} kind=source_switch pid=19436 segment=1
+1805.8   client#    play event           data={"store":"store-2","wait_ms":8.8} kind=segment_received pid=19436 segment=1
+1805.8   client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-1"} kind=source_switch pid=19436 segment=4
+1805.8   client#    play event           data={"store":"store-1","wait_ms":9.1} kind=segment_received pid=19436 segment=4
+1805.8   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-2"} kind=source_switch pid=19436 segment=3
+1805.8   client#    play event           data={"store":"store-2","wait_ms":9.4} kind=segment_received pid=19436 segment=3
+1806.0   client#    attempt     3        call=get ms=0.038 pid=19436 result=Unavailable store=store-5
+1806.1   client#    attempt     4        call=get ms=0.012 pid=19436 result=Unavailable store=store-4
+1806.1   client#    attempt     5        call=get ms=0.011 pid=19436 result=Unavailable store=store-3
+1806.7   client#    attempt     1        call=get ms=10.427 pid=19436 result=ok store=store-1
+1806.7   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=19436 segment=2
+1806.8   client#    play event           data={"store":"store-1","wait_ms":10.4} kind=segment_received pid=19436 segment=2
+1807.0   client#    attempt     1        call=get ms=10.829 pid=19436 result=ok store=store-1
+1807.0   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=19436 segment=0
+1807.1   client#    play event           data={"store":"store-1","wait_ms":10.8} kind=segment_received pid=19436 segment=0
+1869.3   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+1869.3   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.05 peer=10.77.0.1:45932 priority=foreground result=NotFound
+1869.7   client#    attempt     1        call=get ms=3.624 pid=19436 result=NotFound store=store-1
+1870.2   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+1870.4   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.228 peer=10.77.0.1:54768 priority=foreground result=NotFound
+1870.6   client#    attempt     2        call=get ms=0.857 pid=19436 result=NotFound store=store-2
+1870.7   client#    attempt     3        call=get ms=0.044 pid=19436 result=Unavailable store=store-3
+1870.8   client#    attempt     4        call=get ms=0.015 pid=19436 result=Unavailable store=store-5
+1870.8   client#    attempt     5        call=get ms=0.013 pid=19436 result=Unavailable store=store-4
+1894.2   client#    play event           data={"time_to_start":1.894,"withdrawal_checked":false} kind=started pid=19436 segment=0
+1894.9   store-1#1  request     1        call=get caller=listener/listener id=6ec7e045cf… peer=10.77.0.1:45932 priority=foreground
+1896.2   store-1#1  response    1        call=get caller=listener/listener id=6ec7e045cf… ms=1.276 peer=10.77.0.1:45932 priority=foreground result=ok
+1896.7   client#    attempt     1        call=get ms=2.484 pid=19436 result=ok store=store-1
+1896.7   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=19436 segment=8
+1896.7   client#    play event           data={"store":"store-1","wait_ms":2.5} kind=segment_received pid=19436 segment=8
+1906.5   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+1906.7   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.239 peer=10.77.0.1:45932 priority=foreground result=NotFound
+1907.3   client#    attempt     1        call=get ms=1.322 pid=19436 result=NotFound store=store-1
+1907.6   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+1907.6   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.027 peer=10.77.0.1:54768 priority=foreground result=NotFound
+1907.9   client#    attempt     2        call=get ms=0.563 pid=19436 result=NotFound store=store-2
+1908.0   client#    attempt     3        call=get ms=0.031 pid=19436 result=Unavailable store=store-5
+2003.8   client#    attempt     4        call=get ms=0.054 pid=19436 result=Unavailable store=store-4
+2014.7   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+2014.8   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.046 peer=10.77.0.1:45932 priority=foreground result=NotFound
+2015.2   client#    attempt     1        call=get ms=0.948 pid=19436 result=NotFound store=store-1
+2040.4   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+2040.4   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.039 peer=10.77.0.1:54768 priority=foreground result=NotFound
+2040.6   client#    attempt     2        call=get ms=0.739 pid=19436 result=NotFound store=store-2
+2086.7   client#    attempt     3        call=get ms=0.098 pid=19436 result=Unavailable store=store-3
+2220.0   client#    attempt     4        call=get ms=0.192 pid=19436 result=Unavailable store=store-5
+2223.1   client#    attempt     5        call=get ms=0.056 pid=19436 result=Unavailable store=store-3
+2413.7   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+2413.8   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.038 peer=10.77.0.1:45932 priority=foreground result=NotFound
+2414.0   client#    attempt     1        call=get ms=0.682 pid=19436 result=NotFound store=store-1
+2439.2   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+2439.2   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.04 peer=10.77.0.1:54768 priority=foreground result=NotFound
+2439.7   client#    attempt     2        call=get ms=0.961 pid=19436 result=NotFound store=store-2
+2474.4   client#    attempt     5        call=get ms=0.085 pid=19436 result=Unavailable store=store-4
+2513.4   client#    attempt     3        call=get ms=0.103 pid=19436 result=Unavailable store=store-5
+2655.6   client#    attempt     4        call=get ms=0.112 pid=19436 result=Unavailable store=store-4
+2813.1   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+2813.2   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.056 peer=10.77.0.1:45932 priority=foreground result=NotFound
+2813.5   client#    attempt     1        call=get ms=1.225 pid=19436 result=NotFound store=store-1
+2841.7   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+2841.8   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.041 peer=10.77.0.1:54768 priority=foreground result=NotFound
+2842.0   client#    attempt     2        call=get ms=0.696 pid=19436 result=NotFound store=store-2
+2912.6   client#    attempt     3        call=get ms=0.123 pid=19436 result=Unavailable store=store-3
+2963.0   client#    attempt     5        call=get ms=0.102 pid=19436 result=Unavailable store=store-3
+3039.7   client#    attempt     4        call=get ms=0.088 pid=19436 result=Unavailable store=store-5
+3228.0   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+3228.0   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.042 peer=10.77.0.1:45932 priority=foreground result=NotFound
+3228.6   client#    attempt     1        call=get ms=1.72 pid=19436 result=NotFound store=store-1
+3257.7   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+3257.8   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.054 peer=10.77.0.1:54768 priority=foreground result=NotFound
+3258.2   client#    attempt     2        call=get ms=0.983 pid=19436 result=NotFound store=store-2
+3316.3   client#    attempt     5        call=get ms=0.088 pid=19436 result=Unavailable store=store-4
+3338.1   client#    attempt     3        call=get ms=0.09 pid=19436 result=Unavailable store=store-5
+3481.4   client#    attempt     4        call=get ms=0.088 pid=19436 result=Unavailable store=store-4
+3757.1   client#    attempt     5        call=get ms=1.04 pid=19436 result=Unavailable store=store-3
+3894.8   store-1#1  request     1        call=get caller=listener/listener id=2013d13df1… peer=10.77.0.1:45932 priority=foreground
+3894.8   store-2#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+3894.8   store-2#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.053 peer=10.77.0.1:54768 priority=foreground result=NotFound
+3895.1   client#    attempt     1        call=get ms=0.654 pid=19436 result=NotFound store=store-2
+3896.2   store-1#1  response    1        call=get caller=listener/listener id=2013d13df1… ms=1.381 peer=10.77.0.1:45932 priority=foreground result=ok
+3896.8   client#    attempt     1        call=get ms=2.476 pid=19436 result=ok store=store-1
+3897.0   client#    play event           data={"store":"store-1","wait_ms":2.7} kind=segment_received pid=19436 segment=9
+3924.2   store-1#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+3924.3   store-1#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.042 peer=10.77.0.1:45932 priority=foreground result=NotFound
+3924.4   client#    attempt     2        call=get ms=0.79 pid=19436 result=NotFound store=store-1
+3978.5   client#    attempt     3        call=get ms=0.084 pid=19436 result=Unavailable store=store-3
+4089.3   client#    attempt     4        call=get ms=0.074 pid=19436 result=Unavailable store=store-5
+4247.3   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+4247.3   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.051 peer=10.77.0.1:45932 priority=foreground result=NotFound
+4247.5   client#    attempt     1        call=get ms=0.717 pid=19436 result=NotFound store=store-1
+4275.6   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+4275.6   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.051 peer=10.77.0.1:54768 priority=foreground result=NotFound
+4275.9   client#    attempt     2        call=get ms=0.763 pid=19436 result=NotFound store=store-2
+4326.0   client#    attempt     3        call=get ms=0.129 pid=19436 result=Unavailable store=store-5
+4351.6   client#    attempt     5        call=get ms=0.092 pid=19436 result=Unavailable store=store-4
+4407.4   client#    attempt     4        call=get ms=0.229 pid=19436 result=Unavailable store=store-4
+4599.3   client#    attempt     5        call=get ms=0.083 pid=19436 result=Unavailable store=store-3
+5456.9   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+5457.0   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.102 peer=10.77.0.1:45932 priority=foreground result=NotFound
+5457.3   client#    attempt     1        call=get ms=0.903 pid=19436 result=NotFound store=store-1
+5489.7   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+5489.7   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.048 peer=10.77.0.1:54768 priority=foreground result=NotFound
+5490.1   client#    attempt     2        call=get ms=0.831 pid=19436 result=NotFound store=store-2
+5565.6   client#    attempt     3        call=get ms=0.072 pid=19436 result=Unavailable store=store-3
+5694.5   client#    attempt     4        call=get ms=0.099 pid=19436 result=Unavailable store=store-5
+5879.4   client#    attempt     5        call=get ms=0.107 pid=19436 result=Unavailable store=store-4
+5895.5   store-2#1  request     1        call=get caller=listener/listener id=0735413c1c… peer=10.77.0.1:54768 priority=foreground
+5896.2   store-2#1  response    1        call=get caller=listener/listener id=0735413c1c… ms=0.737 peer=10.77.0.1:54768 priority=foreground result=ok
+5897.1   client#    attempt     1        call=get ms=2.113 pid=19436 result=ok store=store-2
+5897.3   client#    play event           data={"store":"store-2","wait_ms":2.3} kind=segment_received pid=19436 segment=10
+5975.6   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+5975.6   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.051 peer=10.77.0.1:45932 priority=foreground result=NotFound
+5975.9   client#    attempt     1        call=get ms=0.793 pid=19436 result=NotFound store=store-1
+6002.6   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+6002.7   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.08 peer=10.77.0.1:54768 priority=foreground result=NotFound
+6003.1   client#    attempt     2        call=get ms=1.175 pid=19436 result=NotFound store=store-2
+6052.9   client#    attempt     3        call=get ms=0.119 pid=19436 result=Unavailable store=store-5
+6180.8   client#    attempt     4        call=get ms=0.098 pid=19436 result=Unavailable store=store-4
+6500.2   client#    attempt     5        call=get ms=0.098 pid=19436 result=Unavailable store=store-3
+7179.1   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+7179.3   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.121 peer=10.77.0.1:45932 priority=foreground result=NotFound
+7179.6   client#    attempt     1        call=get ms=1.453 pid=19436 result=NotFound store=store-1
+7211.8   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+7211.9   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.105 peer=10.77.0.1:54768 priority=foreground result=NotFound
+7212.1   client#    attempt     2        call=get ms=0.766 pid=19436 result=NotFound store=store-2
+7255.2   client#    attempt     3        call=get ms=0.095 pid=19436 result=Unavailable store=store-3
+7336.5   client#    attempt     4        call=get ms=0.081 pid=19436 result=Unavailable store=store-5
+7546.2   client#    attempt     5        call=get ms=0.083 pid=19436 result=Unavailable store=store-4
+7894.9   store-1#1  request     1        call=get caller=listener/listener id=69c56f2eca… peer=10.77.0.1:45932 priority=foreground
+7895.4   store-1#1  response    1        call=get caller=listener/listener id=69c56f2eca… ms=0.448 peer=10.77.0.1:45932 priority=foreground result=ok
+7895.7   client#    attempt     1        call=get ms=1.203 pid=19436 result=ok store=store-1
+7895.8   client#    play event           data={"store":"store-1","wait_ms":1.3} kind=segment_received pid=19436 segment=11
+8274.3   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+8274.5   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.168 peer=10.77.0.1:45932 priority=foreground result=NotFound
+8274.7   client#    attempt     1        call=get ms=0.908 pid=19436 result=NotFound store=store-1
+8309.2   store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+8309.3   store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.044 peer=10.77.0.1:54768 priority=foreground result=NotFound
+8309.5   client#    attempt     2        call=get ms=0.824 pid=19436 result=NotFound store=store-2
+8359.5   client#    attempt     3        call=get ms=0.075 pid=19436 result=Unavailable store=store-5
+8511.1   client#    attempt     4        call=get ms=0.088 pid=19436 result=Unavailable store=store-4
+8708.0   client#    attempt     5        call=get ms=0.126 pid=19436 result=Unavailable store=store-3
+9163.3   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+9163.3   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.038 peer=10.77.0.1:45932 priority=foreground result=NotFound
+9163.6   client#    attempt     1        call=get ms=0.799 pid=19436 result=NotFound store=store-1
+9186.8   store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+9186.8   store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.064 peer=10.77.0.1:54768 priority=foreground result=NotFound
+9187.2   client#    attempt     2        call=get ms=1.057 pid=19436 result=NotFound store=store-2
+9266.6   client#    attempt     3        call=get ms=0.105 pid=19436 result=Unavailable store=store-3
+9404.2   client#    attempt     4        call=get ms=0.221 pid=19436 result=Unavailable store=store-5
+9692.7   client#    attempt     5        call=get ms=0.087 pid=19436 result=Unavailable store=store-4
+9895.7   store-2#1  request     1        call=get caller=listener/listener id=05283391ac… peer=10.77.0.1:54768 priority=foreground
+9896.5   store-2#1  response    1        call=get caller=listener/listener id=05283391ac… ms=0.798 peer=10.77.0.1:54768 priority=foreground result=ok
+9897.2   client#    attempt     1        call=get ms=1.993 pid=19436 result=ok store=store-2
+9897.3   client#    play event           data={"store":"store-2","wait_ms":2.1} kind=segment_received pid=19436 segment=12
+10593.2  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+10593.2  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.047 peer=10.77.0.1:45932 priority=foreground result=NotFound
+10593.4  client#    attempt     1        call=get ms=0.743 pid=19436 result=NotFound store=store-1
+10628.1  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+10628.2  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.062 peer=10.77.0.1:54768 priority=foreground result=NotFound
+10628.7  client#    attempt     2        call=get ms=1.243 pid=19436 result=NotFound store=store-2
+10672.8  client#    attempt     3        call=get ms=0.088 pid=19436 result=Unavailable store=store-5
+10790.4  client#    attempt     4        call=get ms=0.093 pid=19436 result=Unavailable store=store-4
+10855.5  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+10855.5  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.048 peer=10.77.0.1:45932 priority=foreground result=NotFound
+10855.8  client#    attempt     1        call=get ms=0.712 pid=19436 result=NotFound store=store-1
+10896.1  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+10896.2  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.135 peer=10.77.0.1:54768 priority=foreground result=NotFound
+10896.5  client#    attempt     2        call=get ms=0.963 pid=19436 result=NotFound store=store-2
+10946.4  client#    attempt     3        call=get ms=0.082 pid=19436 result=Unavailable store=store-3
+11034.0  client#    attempt     5        call=get ms=0.157 pid=19436 result=Unavailable store=store-3
+11063.0  client#    attempt     4        call=get ms=0.11 pid=19436 result=Unavailable store=store-5
+11260.1  client#    attempt     5        call=get ms=0.116 pid=19436 result=Unavailable store=store-4
+11895.5  store-1#1  request     1        call=get caller=listener/listener id=7ce73ccbbe… peer=10.77.0.1:45932 priority=foreground
+11896.2  store-1#1  response    1        call=get caller=listener/listener id=7ce73ccbbe… ms=0.667 peer=10.77.0.1:45932 priority=foreground result=ok
+11896.9  client#    attempt     1        call=get ms=1.811 pid=19436 result=ok store=store-1
+11897.0  client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=19436 segment=13
+11897.0  client#    play event           data={"store":"store-1","wait_ms":2} kind=segment_received pid=19436 segment=13
+12392.4  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+12392.5  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.049 peer=10.77.0.1:45932 priority=foreground result=NotFound
+12392.8  client#    attempt     1        call=get ms=0.939 pid=19436 result=NotFound store=store-1
+12416.9  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+12417.0  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.091 peer=10.77.0.1:54768 priority=foreground result=NotFound
+12417.2  client#    attempt     2        call=get ms=0.733 pid=19436 result=NotFound store=store-2
+12489.8  client#    attempt     3        call=get ms=0.089 pid=19436 result=Unavailable store=store-3
+12633.0  client#    attempt     4        call=get ms=0.159 pid=19436 result=Unavailable store=store-5
+12824.4  client#    attempt     5        call=get ms=0.099 pid=19436 result=Unavailable store=store-4
+12835.2  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+12835.3  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.048 peer=10.77.0.1:45932 priority=foreground result=NotFound
+12835.8  client#    attempt     1        call=get ms=1.079 pid=19436 result=NotFound store=store-1
+12871.3  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+12871.5  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.221 peer=10.77.0.1:54768 priority=foreground result=NotFound
+12872.4  client#    attempt     2        call=get ms=2.601 pid=19436 result=NotFound store=store-2
+12925.7  client#    attempt     3        call=get ms=0.108 pid=19436 result=Unavailable store=store-5
+13084.0  client#    attempt     4        call=get ms=0.121 pid=19436 result=Unavailable store=store-4
+13380.3  client#    attempt     5        call=get ms=0.086 pid=19436 result=Unavailable store=store-3
+13874.8  client#    play event           data={} kind=stall_start pid=19436 segment=5
+14047.6  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+14047.7  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.049 peer=10.77.0.1:45932 priority=foreground result=NotFound
+14047.9  client#    attempt     1        call=get ms=0.706 pid=19436 result=NotFound store=store-1
+14080.4  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+14080.5  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.058 peer=10.77.0.1:54768 priority=foreground result=NotFound
+14080.8  client#    attempt     2        call=get ms=0.886 pid=19436 result=NotFound store=store-2
+14135.9  client#    attempt     3        call=get ms=0.096 pid=19436 result=Unavailable store=store-3
+14246.0  client#    attempt     4        call=get ms=0.114 pid=19436 result=Unavailable store=store-5
+14435.3  client#    attempt     5        call=get ms=0.085 pid=19436 result=Unavailable store=store-4
+15240.5  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+15240.7  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.215 peer=10.77.0.1:45932 priority=foreground result=NotFound
+15241.0  client#    attempt     1        call=get ms=1.056 pid=19436 result=NotFound store=store-1
+15264.1  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+15264.1  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.043 peer=10.77.0.1:54768 priority=foreground result=NotFound
+15264.4  client#    attempt     2        call=get ms=0.81 pid=19436 result=NotFound store=store-2
+15319.6  client#    attempt     3        call=get ms=0.095 pid=19436 result=Unavailable store=store-5
+15420.6  client#    attempt     4        call=get ms=0.075 pid=19436 result=Unavailable store=store-4
+15553.5  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+15553.6  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.055 peer=10.77.0.1:45932 priority=foreground result=NotFound
+15553.8  client#    attempt     1        call=get ms=0.75 pid=19436 result=NotFound store=store-1
+15592.3  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+15592.5  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.134 peer=10.77.0.1:54768 priority=foreground result=NotFound
+15593.0  client#    attempt     2        call=get ms=1.155 pid=19436 result=NotFound store=store-2
+15665.8  client#    attempt     3        call=get ms=0.075 pid=19436 result=Unavailable store=store-3
+15670.2  client#    attempt     5        call=get ms=0.079 pid=19436 result=Unavailable store=store-3
+15751.9  client#    attempt     4        call=get ms=0.082 pid=19436 result=Unavailable store=store-5
+15972.4  client#    attempt     5        call=get ms=0.109 pid=19436 result=Unavailable store=store-4
+17240.5  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+17240.5  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.047 peer=10.77.0.1:45932 priority=foreground result=NotFound
+17240.8  client#    attempt     1        call=get ms=0.752 pid=19436 result=NotFound store=store-1
+17280.6  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+17280.6  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.05 peer=10.77.0.1:54768 priority=foreground result=NotFound
+17280.8  client#    attempt     2        call=get ms=1.038 pid=19436 result=NotFound store=store-2
+17354.5  client#    attempt     3        call=get ms=0.06 pid=19436 result=Unavailable store=store-3
+17454.7  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+17454.7  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.04 peer=10.77.0.1:45932 priority=foreground result=NotFound
+17455.0  client#    attempt     1        call=get ms=0.969 pid=19436 result=NotFound store=store-1
+17470.2  client#    attempt     4        call=get ms=0.086 pid=19436 result=Unavailable store=store-5
+17494.5  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+17494.6  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.046 peer=10.77.0.1:54768 priority=foreground result=NotFound
+17494.9  client#    attempt     2        call=get ms=0.814 pid=19436 result=NotFound store=store-2
+17570.1  client#    attempt     3        call=get ms=0.087 pid=19436 result=Unavailable store=store-5
+17644.6  client#    attempt     5        call=get ms=0.114 pid=19436 result=Unavailable store=store-4
+17662.7  client#    attempt     4        call=get ms=0.09 pid=19436 result=Unavailable store=store-4
+17878.5  client#    attempt     5        call=get ms=0.104 pid=19436 result=Unavailable store=store-3
+19509.6  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+19509.8  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.217 peer=10.77.0.1:45932 priority=foreground result=NotFound
+19510.1  client#    attempt     1        call=get ms=0.899 pid=19436 result=NotFound store=store-1
+19545.5  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+19545.7  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.214 peer=10.77.0.1:54768 priority=foreground result=NotFound
+19546.0  client#    attempt     2        call=get ms=1.126 pid=19436 result=NotFound store=store-2
+19563.0  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+19563.1  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.048 peer=10.77.0.1:45932 priority=foreground result=NotFound
+19563.3  client#    attempt     1        call=get ms=0.731 pid=19436 result=NotFound store=store-1
+19589.6  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+19589.6  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.053 peer=10.77.0.1:54768 priority=foreground result=NotFound
+19589.9  client#    attempt     2        call=get ms=0.782 pid=19436 result=NotFound store=store-2
+19599.3  client#    attempt     3        call=get ms=0.1 pid=19436 result=Unavailable store=store-3
+19643.4  client#    attempt     3        call=get ms=0.103 pid=19436 result=Unavailable store=store-5
+19755.1  client#    attempt     4        call=get ms=0.12 pid=19436 result=Unavailable store=store-5
+19798.1  client#    attempt     4        call=get ms=0.192 pid=19436 result=Unavailable store=store-4
+19978.6  client#    attempt     5        call=get ms=0.093 pid=19436 result=Unavailable store=store-4
+20073.1  client#    attempt     5        call=get ms=0.122 pid=19436 result=Unavailable store=store-3
+21898.0  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+21898.0  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.055 peer=10.77.0.1:45932 priority=foreground result=NotFound
+21898.4  client#    attempt     1        call=get ms=1.193 pid=19436 result=NotFound store=store-1
+21932.5  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+21932.6  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.046 peer=10.77.0.1:54768 priority=foreground result=NotFound
+21932.8  client#    attempt     2        call=get ms=0.781 pid=19436 result=NotFound store=store-2
+21979.8  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+21979.9  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.055 peer=10.77.0.1:45932 priority=foreground result=NotFound
+21980.4  client#    attempt     1        call=get ms=1.96 pid=19436 result=NotFound store=store-1
+22007.9  client#    attempt     3        call=get ms=0.075 pid=19436 result=Unavailable store=store-5
+22015.5  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+22015.6  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.054 peer=10.77.0.1:54768 priority=foreground result=NotFound
+22015.8  client#    attempt     2        call=get ms=0.81 pid=19436 result=NotFound store=store-2
+22060.0  client#    attempt     3        call=get ms=0.111 pid=19436 result=Unavailable store=store-3
+22167.9  client#    attempt     4        call=get ms=0.075 pid=19436 result=Unavailable store=store-4
+22199.5  client#    attempt     4        call=get ms=0.105 pid=19436 result=Unavailable store=store-5
+22480.0  client#    attempt     5        call=get ms=0.106 pid=19436 result=Unavailable store=store-3
+22484.3  client#    attempt     5        call=get ms=0.058 pid=19436 result=Unavailable store=store-4
+24028.4  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+24028.5  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.121 peer=10.77.0.1:45932 priority=foreground result=NotFound
+24028.8  client#    attempt     1        call=get ms=0.849 pid=19436 result=NotFound store=store-1
+24033.4  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+24033.5  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.029 peer=10.77.0.1:45932 priority=foreground result=NotFound
+24033.8  client#    attempt     1        call=get ms=0.748 pid=19436 result=NotFound store=store-1
+24060.1  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+24060.4  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.32 peer=10.77.0.1:54768 priority=foreground result=NotFound
+24060.8  client#    attempt     2        call=get ms=1.302 pid=19436 result=NotFound store=store-2
+24064.7  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+24064.8  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.099 peer=10.77.0.1:54768 priority=foreground result=NotFound
+24065.1  client#    attempt     2        call=get ms=1.027 pid=19436 result=NotFound store=store-2
+24117.2  client#    attempt     3        call=get ms=0.108 pid=19436 result=Unavailable store=store-5
+24126.3  client#    attempt     3        call=get ms=0.078 pid=19436 result=Unavailable store=store-3
+24209.1  client#    attempt     4        call=get ms=0.161 pid=19436 result=Unavailable store=store-5
+24272.4  client#    attempt     4        call=get ms=0.087 pid=19436 result=Unavailable store=store-4
+24433.7  client#    attempt     5        call=get ms=0.111 pid=19436 result=Unavailable store=store-4
+24465.4  client#    attempt     5        call=get ms=0.097 pid=19436 result=Unavailable store=store-3
+25498.2  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+25498.2  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.046 peer=10.77.0.1:45932 priority=foreground result=NotFound
+25498.4  client#    attempt     1        call=get ms=0.887 pid=19436 result=NotFound store=store-1
+25527.7  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+25527.8  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.057 peer=10.77.0.1:54768 priority=foreground result=NotFound
+25528.0  client#    attempt     2        call=get ms=0.873 pid=19436 result=NotFound store=store-2
+25596.1  client#    attempt     3        call=get ms=0.142 pid=19436 result=Unavailable store=store-5
+25723.8  client#    attempt     4        call=get ms=0.101 pid=19436 result=Unavailable store=store-4
+25818.8  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+25818.9  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.06 peer=10.77.0.1:45932 priority=foreground result=NotFound
+25819.4  client#    attempt     1        call=get ms=1.633 pid=19436 result=NotFound store=store-1
+25858.8  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+25858.9  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.044 peer=10.77.0.1:54768 priority=foreground result=NotFound
+25859.3  client#    attempt     2        call=get ms=0.912 pid=19436 result=NotFound store=store-2
+25903.3  client#    attempt     3        call=get ms=0.164 pid=19436 result=Unavailable store=store-3
+25982.0  client#    attempt     5        call=get ms=0.078 pid=19436 result=Unavailable store=store-3
+26022.4  client#    attempt     4        call=get ms=0.093 pid=19436 result=Unavailable store=store-5
+26188.1  client#    attempt     5        call=get ms=0.075 pid=19436 result=Unavailable store=store-4
+27296.7  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+27296.7  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.043 peer=10.77.0.1:45932 priority=foreground result=NotFound
+27297.0  client#    attempt     1        call=get ms=0.777 pid=19436 result=NotFound store=store-1
+27314.0  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+27314.1  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.081 peer=10.77.0.1:45932 priority=foreground result=NotFound
+27314.3  client#    attempt     1        call=get ms=0.824 pid=19436 result=NotFound store=store-1
+27322.0  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+27322.0  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.035 peer=10.77.0.1:54768 priority=foreground result=NotFound
+27322.2  client#    attempt     2        call=get ms=0.651 pid=19436 result=NotFound store=store-2
+27337.3  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+27337.3  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.081 peer=10.77.0.1:54768 priority=foreground result=NotFound
+27337.5  client#    attempt     2        call=get ms=0.66 pid=19436 result=NotFound store=store-2
+27372.5  client#    attempt     3        call=get ms=0.093 pid=19436 result=Unavailable store=store-5
+27392.4  client#    attempt     3        call=get ms=0.093 pid=19436 result=Unavailable store=store-3
+27527.8  client#    attempt     4        call=get ms=0.072 pid=19436 result=Unavailable store=store-5
+27529.0  client#    attempt     4        call=get ms=0.09 pid=19436 result=Unavailable store=store-4
+27697.5  client#    attempt     5        call=get ms=0.106 pid=19436 result=Unavailable store=store-4
+27740.5  client#    attempt     5        call=get ms=0.094 pid=19436 result=Unavailable store=store-3
+29215.1  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+29215.2  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.053 peer=10.77.0.1:45932 priority=foreground result=NotFound
+29215.4  client#    attempt     1        call=get ms=1.073 pid=19436 result=NotFound store=store-1
+29248.8  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+29248.9  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.048 peer=10.77.0.1:54768 priority=foreground result=NotFound
+29249.4  client#    attempt     2        call=get ms=1.47 pid=19436 result=NotFound store=store-2
+29319.0  client#    attempt     3        call=get ms=0.111 pid=19436 result=Unavailable store=store-3
+29415.8  client#    attempt     4        call=get ms=0.077 pid=19436 result=Unavailable store=store-5
+29435.7  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+29435.7  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.048 peer=10.77.0.1:45932 priority=foreground result=NotFound
+29436.1  client#    attempt     1        call=get ms=0.971 pid=19436 result=NotFound store=store-1
+29469.4  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+29469.4  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.044 peer=10.77.0.1:54768 priority=foreground result=NotFound
+29469.7  client#    attempt     2        call=get ms=0.728 pid=19436 result=NotFound store=store-2
+29518.2  client#    attempt     3        call=get ms=0.103 pid=19436 result=Unavailable store=store-5
+29676.0  client#    attempt     4        call=get ms=0.105 pid=19436 result=Unavailable store=store-4
+29711.0  client#    attempt     5        call=get ms=0.092 pid=19436 result=Unavailable store=store-4
+29992.7  client#    attempt     5        call=get ms=0.112 pid=19436 result=Unavailable store=store-3
+31291.2  store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:45932 priority=foreground
+31291.3  store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=0.071 peer=10.77.0.1:45932 priority=foreground result=NotFound
+31291.6  client#    attempt     1        call=get ms=1 pid=19436 result=NotFound store=store-1
+31329.2  store-2#1  request     2        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:54768 priority=foreground
+31329.3  store-2#1  response    2        call=get caller=listener/listener id=8f9fd682dd… ms=0.052 peer=10.77.0.1:54768 priority=foreground result=NotFound
+31329.7  client#    attempt     2        call=get ms=1.031 pid=19436 result=NotFound store=store-2
+31386.9  client#    attempt     3        call=get ms=0.098 pid=19436 result=Unavailable store=store-5
+31462.2  store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:45932 priority=foreground
+31462.3  store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=0.049 peer=10.77.0.1:45932 priority=foreground result=NotFound
+31462.5  client#    attempt     1        call=get ms=0.784 pid=19436 result=NotFound store=store-1
+31473.9  client#    attempt     4        call=get ms=0.085 pid=19436 result=Unavailable store=store-4
+31494.0  store-2#1  request     2        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:54768 priority=foreground
+31494.0  store-2#1  response    2        call=get caller=listener/listener id=f7ad16d19b… ms=0.043 peer=10.77.0.1:54768 priority=foreground result=NotFound
+31494.4  client#    attempt     2        call=get ms=1.003 pid=19436 result=NotFound store=store-2
+31565.0  client#    attempt     3        call=get ms=0.23 pid=19436 result=Unavailable store=store-3
+31636.3  client#    attempt     5        call=get ms=0.098 pid=19436 result=Unavailable store=store-3
+31698.4  client#    attempt     4        call=get ms=0.118 pid=19436 result=Unavailable store=store-5
+31796.7  client#    play event           data={"error":"Unavailable","message":"no replica of segment 6 answered for 30s: Unavailable: deadline passed reading f7ad16d19ba012beadef092dd0d5fa07e7ceb471e20cb4a4027ae7c1367a051b [op fd1e163213b5e6d0]"} kind=failed pid=19436 segment=5
+31796.8  client#    play end             pid=19436 summary={"error":"Unavailable","message":"no replica of segment 6 answered for 30s: Unavailable: deadline passed reading f7ad16d19ba012beadef092dd0d5fa07e7ceb471e20cb4a4027ae7c1367a051b [op fd1e163213b5e6d0]","op_id":"fd1e163213b5e6d0","outcome":"failed","segments_by_store":{"store-1":7,"store-2":5},"segments_delivered":6,"segments_total":31,"source_switches":9,"stall_seconds":17.922,"stalls":1,"time_to_start":1.894,"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098","withdrawal_checked":false}

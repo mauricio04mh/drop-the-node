@@ -1,0 +1,8 @@
+{"time":"2026-12-29T20:57:00.330270400Z","event":"fault","fault":"kill","args":"store-4"}
+{"time":"2026-12-29T20:57:00.445628631Z","event":"fault","fault":"freeze","args":"store-2"}
+{"time":"2026-12-29T20:59:31.249201079Z","event":"fault","fault":"start","args":"store-4"}
+{"time":"2026-12-29T20:59:31.351832057Z","event":"fault","fault":"resume","args":"store-2"}
+{"time":"2026-12-29T21:01:04.959648905Z","event":"fault","fault":"partition","args":"client,store-1,store-2 store-3,store-4,store-5"}
+{"time":"2026-12-29T21:03:41.312392078Z","event":"fault","fault":"heal","args":""}
+{"time":"2026-12-29T21:04:51.537124149Z","event":"fault","fault":"partition","args":"client,store-1,store-2 store-3,store-4,store-5"}
+{"time":"2026-12-29T21:06:37.932441154Z","event":"fault","fault":"heal","args":""}

@@ -1,0 +1,31 @@
+[22:07:41] pista A fe84bef5bb6c17b8678b6f8a25bfd0ecf141a43650e0d95580bb4c07ee576d9a, segmento 15 e0f6ca22d21d43d58e9ebcc3912041ff6ef6c0cf15a2c1b4353da6076043e431, orden store-4 store-2 store-5 store-1 store-3
+[22:07:41] kill a store-4 y freeze a store-2
+[22:07:42] objetos antes del fallo: 80
+[22:07:47] fallos provocados en 0.2 s
+STORE    ADDRESS          STATE            INCARNATION  OBJECTS  TIME
+store-1  10.77.0.11:7400  up               1            52       3.6 ms
+store-2  10.77.0.12:7400  does not answer                        
+store-3  10.77.0.13:7400  up               1            43       3.9 ms
+store-4  10.77.0.14:7400  does not answer                        
+store-5  10.77.0.15:7400  up               1            51       3.9 ms
+[22:08:58] 3 copias de todo en store-1 store-3 store-5 a los 70.9 s
+STORE    ADDRESS          STATE            INCARNATION  OBJECTS  TIME
+store-1  10.77.0.11:7400  up               1            80       8.5 ms
+store-2  10.77.0.12:7400  does not answer                        
+store-3  10.77.0.13:7400  up               1            80       8.9 ms
+store-4  10.77.0.14:7400  does not answer                        
+store-5  10.77.0.15:7400  up               1            80       8.5 ms
+[22:10:18] los cinco responden a los 0.7 s de deshacer los fallos
+STORE    ADDRESS          STATE  INCARNATION  OBJECTS  TIME
+store-1  10.77.0.11:7400  up     1            80       7.6 ms
+store-2  10.77.0.12:7400  up     1            40       7.0 ms
+store-3  10.77.0.13:7400  up     1            80       6.3 ms
+store-4  10.77.0.14:7400  up     2            54       6.8 ms
+store-5  10.77.0.15:7400  up     1            80       5.7 ms
+[22:10:51] objetos con menos de 3 copias tras deshacer: 0 de 80
+[22:10:51] copias en total: 334
+[22:10:51] reproducción a: op_id e38237924fcb5661; {"summary":{"track_id":"fe84bef5bb6c17b8678b6f8a25bfd0ecf141a43650e0d95580bb4c07ee576d9a","op_id":"e38237924fcb5661","outcome":"finished","withdrawal_checked":true,"time_to_start":0.062,"stalls":0,"stall_seconds":0,"source_switches":10,"segments_by_store":{"store-1":7,"store-2":3,"store-3":10,"store-4":2,"store-5":9},"segments_delivered":31,"segments_total":31}}
+[22:10:51] reproducción b: op_id 2993783ea9147fb5; {"summary":{"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098","op_id":"2993783ea9147fb5","outcome":"finished","withdrawal_checked":true,"time_to_start":1.894,"stalls":0,"stall_seconds":0,"source_switches":17,"segments_by_store":{"store-1":14,"store-3":8,"store-5":9},"segments_delivered":31,"segments_total":31}}
+[22:10:52] segmento 15 en la traza de A:
+14083.4  store-5#1  request     2        call=get caller=listener/listener id=e0f6ca22d2… peer=10.77.0.1:46476 priority=foreground
+14084.3  store-5#1  response    2        call=get caller=listener/listener id=e0f6ca22d2… ms=0.914 peer=10.77.0.1:46476 priority=foreground result=ok
