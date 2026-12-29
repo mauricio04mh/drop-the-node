@@ -3,10 +3,12 @@ package media
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,6 +91,85 @@ func TestWhatIsNotAcceptableAudioIsInvalid(t *testing.T) {
 	}
 	_, err := tools.Encode(t.Context(), text, settings)
 	wantClass(t, err, dtnerr.ClassInvalid)
+}
+
+func TestEverySegmentOfAGoodUploadDecodes(t *testing.T) {
+	// Lengths around the end of a segment and of an Opus packet.
+	for _, seconds := range []string{"0.001", "0.05", "1.9935", "2", "2.001", "4.0136", "4.02", "5.5"} {
+		t.Run(seconds, func(t *testing.T) {
+			t.Parallel()
+			if _, err := tools.Encode(t.Context(), sine(t, "tone.wav", seconds), settings); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestADamagedSegmentIsInvalid(t *testing.T) {
+	good, err := tools.Encode(t.Context(), sine(t, "tone.wav", "11"), settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := len(good.Segments) - 1
+	data := good.Segments[1].Data
+	junk := bytes.Repeat([]byte("not audio "), len(data)/10)
+	for name, bad := range map[string][]byte{
+		"truncated": data[:len(data)/2],
+		"garbled":   slices.Concat(data[:len(data)/2], junk[:len(data)-len(data)/2]),
+		"junk":      junk, // ffmpeg skips this one and the next without an error
+		"empty":     nil,
+	} {
+		for _, i := range []int{0, 2, last - 1} {
+			e := Encoded{Init: good.Init, Segments: slices.Clone(good.Segments)}
+			e.Segments[i].Data = bad
+			// However many CPUs share the segments out, the whole track in one
+			// block has to give the same answer.
+			for how, err := range map[string]error{
+				"blocks":    tools.checkSegments(t.Context(), e),
+				"one block": tools.checkBlock(t.Context(), e, 0, last+1),
+			} {
+				if dtnerr.ClassOf(err) != dtnerr.ClassInvalid || !strings.Contains(err.Error(), fmt.Sprintf("segment %d ", i)) {
+					t.Errorf("%s, segment %d, %s: %v", name, i, how, err)
+				}
+			}
+		}
+	}
+}
+
+func TestASegmentOutOfPlaceIsInvalid(t *testing.T) {
+	e, err := tools.Encode(t.Context(), sine(t, "tone.wav", "11"), settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tools.checkBlock(t.Context(), e, 0, len(e.Segments)); err != nil {
+		t.Fatal(err)
+	}
+	e.Segments[4].Data = e.Segments[2].Data // decodes on its own, not here
+	err = tools.checkBlock(t.Context(), e, 0, len(e.Segments))
+	wantClass(t, err, dtnerr.ClassInvalid)
+	if err != nil && !strings.Contains(err.Error(), "do not decode together") {
+		t.Error(err)
+	}
+}
+
+func TestEncodeRejectsABadSegmentFromFFmpeg(t *testing.T) {
+	path := sine(t, "tone.wav", "6")
+	// An ffmpeg that succeeds but leaves its second segment cut in half.
+	script := filepath.Join(t.TempDir(), "ffmpeg")
+	body := `#!/bin/sh
+ffmpeg "$@" || exit
+if [ -f seg00001.m4s ]; then
+	head -c 10000 seg00001.m4s >cut && mv cut seg00001.m4s
+fi
+`
+	if err := os.WriteFile(script, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Tools{script, "ffprobe"}.Encode(t.Context(), path, settings)
+	wantClass(t, err, dtnerr.ClassInvalid)
+	if err != nil && !strings.Contains(err.Error(), "segment 1 ") {
+		t.Errorf("does not say which segment: %v", err)
+	}
 }
 
 func TestAMissingProgramOrADeadlineIsUnavailable(t *testing.T) {
