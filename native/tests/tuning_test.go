@@ -13,11 +13,12 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
 	"github.com/mauricio04mh/drop-the-node/native/internal/ids"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/placement"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 )
 
 // The measurements behind four values of the table of parameters in
-// docs/decisions.md. They check little and take about an hour: make tune, with
+// docs/decisions.md. They check little and take about two hours: make tune, with
 // DTN_RESULTS to keep the numbers. See docs/experiments/E5-ajuste-de-plazos.md.
 
 // delays are what every answer of a node is held back: nodes side by side, in
@@ -29,7 +30,7 @@ const slowBy = 300 * time.Millisecond
 func tuning(t *testing.T, settings map[string]string) (map[string]*rpc.Conn, []string) {
 	t.Helper()
 	if os.Getenv("DTN_TUNE") == "" {
-		t.Skip("takes about an hour in all; run make tune")
+		t.Skip("takes about two hours in all; run make tune")
 	}
 	return disposable(t, settings)
 }
@@ -115,7 +116,6 @@ func TestTuneHedgeMin(t *testing.T) {
 	segments := segmentsOf(t, 60)
 	for _, delay := range delays {
 		for _, slow := range []string{"", names[2]} {
-			slowDown(t, names, delay, slow)
 			for _, together := range []int{1, 8} {
 				const clients = 24 // of each value
 				type sum struct {
@@ -127,14 +127,22 @@ func TestTuneHedgeMin(t *testing.T) {
 				for _, v := range values {
 					got[v] = &sum{}
 				}
+				// They connect before the store turns slow: a client that finds
+				// it slow on arrival avoids it from the first read.
+				slowDown(t, names, delay, "")
+				connected := map[int][]user{}
+				for _, v := range values {
+					t.Setenv("DTN_HEDGE_MIN_MS", fmt.Sprint(v))
+					for range clients {
+						connected[v] = append(connected[v], newUser(t, "listener", nil))
+					}
+				}
+				slowDown(t, names, delay, slow)
 				for range clients / 8 { // the values take turns
 					for _, v := range values {
-						t.Setenv("DTN_HEDGE_MIN_MS", fmt.Sprint(v))
 						for range 8 / together {
-							users := make([]user, together)
-							for i := range users {
-								users[i] = newUser(t, "listener", nil)
-							}
+							users := connected[v][:together]
+							connected[v] = connected[v][together:]
 							var mu sync.Mutex
 							var wg sync.WaitGroup
 							for _, u := range users {
@@ -178,14 +186,15 @@ func TestTuneRetryBudget(t *testing.T) {
 			clients int
 			slow    string
 		}{{"overload", 32, ""}, {"slow store", 1, names[2]}} {
-			slowDown(t, names, delay, c.slow)
 			for repetition := range 3 {
 				for _, v := range []string{"0", "0.1", "0.2", "0.5", "1"} {
 					t.Setenv("DTN_RETRY_BUDGET", v)
+					slowDown(t, names, delay, "")
 					users := make([]user, c.clients)
 					for i := range users {
 						users[i] = newUser(t, "listener", nil)
 					}
+					slowDown(t, names, delay, c.slow)
 					r := hammer(t, users, 8, segments, 12*time.Second)
 					first, extra, rejections, suspects := sums(users)
 					report(t, map[string]any{
@@ -269,6 +278,46 @@ func TestTuneMinWrite(t *testing.T) {
 	}
 }
 
+// What a long write timeout costs: an upload waits for it if a store hangs
+// while it is being written to. (One that hung before is already suspect when
+// the upload looks for tombstones, and costs nothing.) The original of the
+// track, of 26 MB, goes to that store, slowly enough to be caught halfway.
+func TestTuneMinWriteWithAHungStore(t *testing.T) {
+	_, names := tuning(t, nil)
+	slowDown(t, names, 80*time.Millisecond, "")
+	for repetition := range 3 {
+		for _, rate := range []string{"10", "5", "2.5", "1"} {
+			t.Setenv("DTN_MIN_WRITE_MBPS", rate)
+			song := tone(t, t.TempDir(), 300)
+			original, err := os.ReadFile(song)
+			if err != nil {
+				t.Fatal(err)
+			}
+			hung := placement.Order(ids.Of(original), names)[0]
+			u := newUser(t, "uploader", nil)
+			started := time.Now()
+			done := make(chan error, 1)
+			go func() {
+				_, err := u.Upload(t.Context(), song, metadata(fmt.Sprintf("hung %s %d", rate, repetition)))
+				done <- err
+			}()
+			<-u.attempts.wrote
+			cluster(t, "freeze", hung)
+			froze := time.Now()
+			err = <-done
+			took := time.Since(froze)
+			cluster(t, "resume", hung)
+			if err != nil {
+				t.Errorf("%s MB/s: %v", rate, err)
+			}
+			report(t, map[string]any{"case": "min_write_hung", "value": rate, "bytes": len(original), "repetition": repetition,
+				"froze_at_s": froze.Sub(started).Seconds(), "from_freeze_to_end_s": took.Seconds(), "suspects": u.attempts.suspects})
+			u.stores.Close()
+			time.Sleep(2 * time.Second)
+		}
+	}
+}
+
 // How long a store may be silent before its objects are copied elsewhere.
 func TestTuneStoreLost(t *testing.T) {
 	const never = time.Hour
@@ -279,17 +328,21 @@ func TestTuneStoreLost(t *testing.T) {
 				name = fmt.Sprintf("lost%d/restart", lost)
 			}
 			t.Run(name, func(t *testing.T) {
-				outage(t, lost, away, never, 0)
+				outage(t, lost, away, never, 0, "10")
 			})
 		}
 	}
-	for _, delay := range delays[1:] { // the speed of the copies, not the wait
-		t.Run(fmt.Sprintf("copies%v", delay), func(t *testing.T) { outage(t, 15, never, never, delay) })
+	// Whether the copies arrive at all, for each DTN_MIN_WRITE_MBPS. Both ends
+	// are nodes, so a round trip takes twice the delay.
+	for _, delay := range delays[1:] {
+		for _, rate := range []string{"10", "5", "2.5", "1"} {
+			t.Run(fmt.Sprintf("copies%v/%sMBps", delay, rate), func(t *testing.T) { outage(t, 15, never, never, delay, rate) })
+		}
 	}
 }
 
-func outage(t *testing.T, lost int, away, never, delay time.Duration) {
-	conns, names := tuning(t, map[string]string{"DTN_STORE_LOST_SECONDS": fmt.Sprint(lost)})
+func outage(t *testing.T, lost int, away, never, delay time.Duration, minWrite string) {
+	conns, names := tuning(t, map[string]string{"DTN_STORE_LOST_SECONDS": fmt.Sprint(lost), "DTN_MIN_WRITE_MBPS": minWrite})
 	uploader := newUser(t, "uploader", nil)
 	for i := range 4 { // originals of about 26 MB each
 		if _, err := uploader.Upload(t.Context(), tone(t, t.TempDir(), 300), metadata(fmt.Sprintf("outage %d", i))); err != nil {
@@ -299,7 +352,7 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration) {
 	slowDown(t, names, delay, "")
 	time.Sleep(35 * time.Second) // everyone has an inventory of the rest
 	victim := names[0]
-	has := holders(t, conns)
+	has := inventoriesOf(t, conns)
 	want := map[string]bool{}
 	for _, h := range has {
 		for id := range h {
@@ -307,19 +360,19 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration) {
 		}
 	}
 	admin, _ := connectAs(t, "admin")
-	copied := func() (objects, bytes int64) {
+	copied := func() (objects, bytes, failed int64) {
 		for name, c := range admin {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			if st, err := c.Stats(ctx, rpc.Call{OpID: "e2e-stats", Attempt: 1}); err == nil {
-				objects, bytes = objects+st.Repair.Copied, bytes+st.Repair.CopiedBytes
+				objects, bytes, failed = objects+st.Repair.Copied, bytes+st.Repair.CopiedBytes, failed+st.Repair.Failed
 			} else if name != victim {
 				t.Errorf("stats of %s: %v", name, err)
 			}
 			cancel()
 		}
-		return objects, bytes
+		return objects, bytes, failed
 	}
-	objectsBefore, bytesBefore := copied()
+	objectsBefore, bytesBefore, failedBefore := copied()
 	down := time.Now()
 	if away == 0 {
 		cluster(t, "crash", victim)
@@ -346,7 +399,7 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration) {
 	}
 	for time.Since(down) < limit {
 		if firstCopy < 0 {
-			if n, _ := copied(); n > objectsBefore {
+			if n, _, _ := copied(); n > objectsBefore {
 				firstCopy = time.Since(down).Seconds()
 			}
 		}
@@ -359,11 +412,11 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration) {
 	if away < never {
 		time.Sleep(time.Until(down.Add(limit))) // a copy could still come
 	}
-	objectsAfter, bytesAfter := copied()
+	objectsAfter, bytesAfter, failedAfter := copied()
 	report(t, map[string]any{
-		"case": "store_lost", "value": lost, "away_s": map[bool]float64{true: away.Seconds(), false: -1}[away < never], "delay_ms": delay.Milliseconds(),
+		"case": "store_lost", "value": lost, "min_write_mbps": minWrite, "away_s": map[bool]float64{true: away.Seconds(), false: -1}[away < never], "delay_ms": delay.Milliseconds(),
 		"objects_of_store": len(has[victim]), "objects": len(want), "recovered_s": recovered, "first_copy_s": firstCopy,
-		"copied_objects": objectsAfter - objectsBefore, "copied_mb": float64(bytesAfter-bytesBefore) / 1e6,
+		"copied_objects": objectsAfter - objectsBefore, "failed_copies": failedAfter - failedBefore, "copied_mb": float64(bytesAfter-bytesBefore) / 1e6,
 	})
 	if recovered < 0 {
 		t.Errorf("not everything has %d copies after %v", replicas, limit)
@@ -373,7 +426,7 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration) {
 // inventoriesOf asks all the stores at once: one that is off does not use up
 // the time of the rest.
 func inventoriesOf(t *testing.T, conns map[string]*rpc.Conn) map[string]map[string]bool {
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	out := map[string]map[string]bool{}
 	var mu sync.Mutex
