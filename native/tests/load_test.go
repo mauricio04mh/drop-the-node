@@ -200,8 +200,11 @@ func TestLoad(t *testing.T) {
 				if s.TimeToStart != nil {
 					starts = append(starts, time.Duration(*s.TimeToStart*float64(time.Second)))
 				}
-				first += listeners[i].attempts.first
-				extra += listeners[i].attempts.extra
+				a := listeners[i].attempts
+				a.mu.Lock() // the requests that lost may still be ending
+				first += a.first
+				extra += a.extra
+				a.mu.Unlock()
 			}
 			report(t, map[string]any{
 				"case": t.Name(), "listeners": n, "distinct_tracks": c.distinct,
@@ -213,6 +216,9 @@ func TestLoad(t *testing.T) {
 			})
 			if finished != n || stalls != 0 {
 				t.Errorf("%d of %d finished, with %d stalls", finished, n, stalls)
+			}
+			if part := did.busiest(); n == most && part > 0.3 {
+				t.Errorf("one store served %.0f%% of the reads", 100*part)
 			}
 			if did.peak > storeConcurrency {
 				t.Errorf("a store had %d requests at once", did.peak)
@@ -454,9 +460,11 @@ func TestUploadBurst(t *testing.T) {
 	}
 	suspects := map[string]int{}
 	for _, u := range users {
+		u.attempts.mu.Lock()
 		for why, k := range u.attempts.suspects {
 			suspects[why] += k
 		}
+		u.attempts.mu.Unlock()
 	}
 	report(t, map[string]any{
 		"case": t.Name(), "uploads": n, "failed": failed.Load(), "ms_p50": quantile(took, 0.5), "ms_max": quantile(took, 1),
