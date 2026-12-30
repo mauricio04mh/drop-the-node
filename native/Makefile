@@ -12,9 +12,10 @@ race:
 e2e:
 	DTN_E2E=1 go test -count=1 -v -timeout 40m ./tests
 
-# What the values of four parameters are based on (E5). About two hours.
+# What the values of four parameters are based on (E5). About two
+# and a half hours. It fails with 10 MB/s, whose copies do not arrive.
 tune:
-	DTN_E2E=1 DTN_TUNE=1 go test -count=1 -v -timeout 180m -run TestTune ./tests
+	DTN_E2E=1 DTN_TUNE=1 go test -count=1 -v -timeout 240m -run TestTune ./tests
 
 # Many clients, more requests than fit, and operations that contradict each
 # other: one repetition, of about 17 minutes. It adds a line per case to

@@ -123,12 +123,17 @@ make lint    # formato, go vet y staticcheck
 make e2e     # contra nodos reales, con caídas y particiones
 ```
 
-- `make e2e` usa los mismos nodos que `cluster.sh up`: los para, los crea de nuevo y al terminar los quita, así que no se puede usar el sistema mientras tanto. No borra las pistas que hubiera, porque las pruebas que vacían discos usan otros volúmenes.
+- `make e2e` usa los mismos nodos que `cluster.sh up`: los para y los crea de nuevo, así que no se puede usar el sistema mientras tanto. Tarda unos 20 minutos y al terminar deja los nodos en marcha; `deploy/cluster.sh down` los quita. No borra las pistas que hubiera, porque las pruebas que vacían discos usan otros volúmenes.
+- Un caso de `make e2e` y `make load`, `TestLoad` con 32 oyentes de la misma pista, puede fallar con «one store served 31% of the reads». Es un objetivo que no siempre se cumple, no un error de los datos (E4).
 - `make lint` necesita `staticcheck` (`go install honnef.co/go/tools/cmd/staticcheck@latest`).
 - Las órdenes anteriores compilan sin sonido. Lo que usa la tarjeta se prueba aparte: `CGO_ENABLED=1 go test -tags portaudio ./internal/playback`.
 - Las [pruebas de contrato](../tests/contract/README.md) son las mismas para esta versión y para el prototipo.
 
-Los experimentos están en [`docs/experiments/`](../docs/experiments/), y cada uno dice cómo se repite. Aquí tienen orden propia `make pairs` (E3, todos los pares de fallos, unos 20 minutos) y `make tune` (E5, los valores de cuatro parámetros, unas dos horas).
+Los experimentos están en [`docs/experiments/`](../docs/experiments/), y cada uno dice cómo se repite. Tienen orden propia:
+
+- `make pairs`: E3, todos los pares de fallos, unos 20 minutos. Los casos que los pares no cubren son `make pairs-defaults`, `pairs-catalogue`, `pairs-repair` y `pairs-network`.
+- `make load`: E4, muchos clientes, sobrecarga y operaciones en conflicto, unos 17 minutos.
+- `make tune`: E5, los valores de cuatro parámetros, unas dos horas y media. Señala como fallo que con 10 MB/s no se recuperan las copias: es lo que se espera.
 
 ## Estructura
 
