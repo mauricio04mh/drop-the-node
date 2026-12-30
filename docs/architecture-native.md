@@ -10,7 +10,9 @@ Qué procesos forman la versión nativa, en Go, y cómo se comunican. La del pro
 ## Cómo leer el diagrama
 
 - **Cada tarjeta es un proceso** del sistema operativo, con el ejecutable con que aparece en el sistema.
-- **Cada flecha continua es una conexión observada**, gRPC sobre TLS mutuo, en el sentido de la petición. Los puntos marcan el proceso que abre la conexión. Las flechas de dentro de un nodo son las de un proceso padre a su hijo y la escritura en el disco.
+- **Las flechas continuas entre `dtn` o `dtn-admin` y los almacenes, y entre almacenes, son conexiones de red:** gRPC sobre TLS mutuo, en el sentido de la petición. Los puntos marcan el proceso que abre la conexión.
+- **Las demás flechas continuas no salen de la máquina:** un proceso que arranca a otro (`dtn` a `ffmpeg`, el supervisor al almacén, `cluster.sh` a sus herramientas) o un almacén que escribe en su disco.
+- **La administración** está dibujada junto a los clientes porque es uno de ellos: habla con los almacenes con su certificado. Su contenedor, sin embargo, corre dentro de `dtn-net`.
 - **Las flechas discontinuas** son acciones del operador desde la máquina anfitriona: arrancar, detener o dañar un nodo. No son operaciones del sistema.
 - **Las líneas rojas discontinuas son límites de confianza** (ver «Límites de confianza»).
 - **Etiquetas de origen:** *Nuestro código*, *Externo* (herramientas de terceros) o *Docker* (un contenedor de usar y tirar).
@@ -28,7 +30,8 @@ Los procesos y las conexiones se observaron con el sistema en marcha, no se dedu
 **Clientes**, procesos que lanza una persona en la máquina anfitriona, fuera de los nodos:
 
 - **Orden `dtn`**: un proceso por orden. Sube, busca, lista, reproduce o retira, y termina. Lleva dentro todo lo que hace tolerante al sistema: elegir réplicas, detectar fallos, pedir una segunda copia y cambiar de fuente. Código: `cmd/dtn`, `internal/client`, `internal/cluster`, `internal/detector`, `internal/playback`.
-- **ffmpeg y ffprobe**: procesos hijos de `dtn`. Al subir comprueban el audio y lo recodifican a Opus en segmentos de 2 s; al reproducir decodifican los segmentos a muestras PCM. Código: `internal/media`.
+- **Panel web** (`dtn panel`): la misma orden `dtn`, que se queda en marcha y sirve una página en `127.0.0.1`. Hacia los almacenes es un cliente más. Si se arranca con `--faults`, además ejecuta `cluster.sh` para provocar fallos, como haría el operador desde una terminal. No está en el dibujo. Código: `internal/panel`.
+- **ffmpeg y ffprobe**: procesos hijos de `dtn`. Al subir comprueban el audio y lo recodifican a Opus en segmentos de 2 s; al reproducir decodifican los segmentos a muestras PCM, que `dtn` envía a la tarjeta de sonido si se compiló con ella (ver «Salida de audio» en decisions.md). Código: `internal/media`, `internal/playback`.
 - **Administración** (`dtn-admin`): un contenedor de usar y tirar que `cluster.sh` lanza dentro de `dtn-net`, con la primera IP libre que da Docker, para `status`, `stats` y `trace`.
 
 **Herramientas del operador**, en la máquina anfitriona:
@@ -44,14 +47,14 @@ Los procesos y las conexiones se observaron con el sistema en marcha, no se dedu
 |---|---|---|
 | `dtn` | Cada almacén | Una conexión por almacén, las 5 desde el principio de la orden. Al conectarse comprueba el nombre y el papel del certificado, y en `ping` S, N y la versión del protocolo. Después: `put` al subir, `get` al reproducir, `search` y `tombstones` al buscar, listar y empezar a reproducir. A cuáles pide cada cosa lo decide `internal/cluster`. |
 | `dtn-admin` | Cada almacén | Una conexión por almacén y por orden: `ping` para `status` y `stats` para las estadísticas. Solo el papel `admin` puede pedir `stats`. |
-| Almacén | Cada uno de los otros 4 | Una conexión persistente con cada uno, abierta por cada lado: entre dos almacenes hay dos. `survey` en cada ronda de reparación; `put` cuando repone una réplica, después de leer el objeto de su propio disco. Al arrancar abre además una conexión breve con cada uno para comprobar nombre, S y N, y la cierra. |
+| Almacén | Cada uno de los otros 4 | Una conexión persistente con cada uno, abierta por cada lado: entre dos almacenes hay dos. `ping` cada `DTN_PROBE_INTERVAL_SECONDS` (5 s), que es como se descubre que uno se ha perdido; `survey` en cada ronda de reparación; `put` cuando repone una réplica, después de leer el objeto de su propio disco. Al arrancar abre además una conexión breve con cada uno para comprobar nombre, S y N, y la cierra. |
 | Supervisor | Almacén | Lo arranca como hijo, espera a que termine y lo relanza. Si el supervisor muere, el sistema operativo mata al almacén con él. |
 | Almacén | Disco | Escritura atómica con `fsync`, bloqueo de la carpeta y comprobación de hash en segundo plano. |
 | `dtn` | ffmpeg, ffprobe | Al subir, por archivos: ffmpeg lee el original y deja los segmentos en una carpeta temporal. Al reproducir, por tuberías: `dtn` le escribe los segmentos y lee las muestras. |
 | `cluster.sh` | Docker | Fuera del sistema: `docker start` y `kill` (nodo), `docker exec ... pkill` (caída o congelación del almacén), `docker cp` (el certificado de cada nodo), `docker logs` (registros para `trace`). |
 | `dtn-faults` | Red de un nodo | Fuera del sistema: reglas de `tc` y `nft` dentro del espacio de red del nodo. |
 
-Todos los procesos leen el mismo archivo de miembros, `deploy/members.json`, que da la dirección de cada almacén. En los nodos está montado de solo lectura.
+Todos los procesos leen el mismo archivo de miembros, `deploy/members.json`, que da la dirección de cada almacén. En los nodos está montado de solo lectura. Lo lee cada proceso una vez, al arrancar: si el archivo se pierde, lo que está en marcha sigue funcionando, pero no se puede arrancar nada nuevo hasta recuperarlo. No decide nada ni cambia, así que basta con copiarlo; con los nodos en máquinas distintas, cada una tendría su copia.
 
 ## Límites de confianza
 
@@ -89,26 +92,15 @@ Docker solo da a cada nodo su red, su IP y su disco, y nunca relanza un nodo. gR
 
 ## Cómo se observó
 
-El 27 de diciembre de 2026, en Linux x86-64 con Docker 29.10.2, sobre el commit `45203f3` (`feat/native-tls`, hoy en `main` por el PR #38), con los parámetros por defecto. Los fallos de red se comprobaron el 29 de diciembre sobre `main` (`d8c8712`), sin cambios en `native/` desde `45203f3`. Desde `native/`:
+Con los cinco nodos en marcha y los parámetros por defecto, en una máquina virtual con Linux x86-64 y Docker 29.10.2, se subió una pista, se reprodujo, se buscó y se provocaron los fallos de cada clase: caída de un nodo, caída de un proceso y partición. Mientras tanto se miró, desde fuera de los programas:
 
-```bash
-deploy/cluster.sh up
-eval "$(deploy/cluster.sh env uploader)"
-dtn upload tono.wav --title "Tono de prueba" --artist DTN --license CC0-1.0
-eval "$(deploy/cluster.sh env listener)"
-dtn play TRACK_ID --headless &  dtn search tono;  dtn list
-deploy/cluster.sh stats;  deploy/cluster.sh status
-deploy/cluster.sh kill store-4      # esperar a que lo den por perdido
-deploy/cluster.sh start store-4;  deploy/cluster.sh crash store-2
-deploy/cluster.sh partition store-1,store-2 store-3,store-4,store-5
-deploy/cluster.sh heal
-```
+| Qué se miró | Con qué | Qué se vio |
+|---|---|---|
+| Procesos de cada nodo | `docker top` | `dtn-node` con PID 1 y `dtn-store` como hijo. Al matar el almacén, otro con el mismo padre a los 100 ms y con una encarnación más. |
+| Conexiones abiertas | `/proc/PID/net/tcp` | Cada almacén escucha en `:7400` y tiene 8 conexiones: 4 que abre él y 4 que abren los demás. Cada orden `dtn`, 5. `ffmpeg`, ninguna. |
+| Quién abre cada conexión | `tcpdump` en la red de los nodos | `dtn` y `dtn-admin` abren una con cada almacén. Un almacén relanzado abre dos con cada uno de los demás, la de comprobación y la persistente. |
+| Qué se piden | Registros de los almacenes | De los clientes, `put`, `get`, `search` y `tombstones`, cada una con su papel. Entre almacenes, `survey` y, tras apagar un nodo, `put` para reponer sus copias. |
+| Herramientas del operador | `docker events` | `dtn-certs` corre en un contenedor sin red. `partition` y `heal` lanzan un contenedor `dtn-faults` por nodo. |
+| TLS mutuo | `openssl s_client` | El almacén presenta el certificado `store/store-1`, firmado por la autoridad del sistema, y pide uno al cliente. |
 
-Lo que se miró y lo que se vio:
-
-- **Procesos** (`docker top dtn-store-N`): en cada nodo, `dtn-node` con PID 1 y `dtn-store` como hijo. Tras `crash store-2`, otro `dtn-store` con el mismo padre, arrancado a los 100 ms, con encarnación 2 en `status`.
-- **Sockets de cada proceso** (`/proc/PID/net/tcp` y los descriptores de `/proc/PID/fd`): cada almacén escucha en `:7400` y tiene 8 conexiones establecidas, una abierta por él hacia cada uno de los otros 4 y una abierta por cada uno de ellos. Cada orden `dtn` tiene 5, una por almacén. ffmpeg no tiene ningún socket: al reproducir solo tiene tuberías con `dtn`.
-- **Aperturas de conexión** (`tcpdump` en el puente de `dtn-net`, solo paquetes SYN): `stats` y `status` abren cada uno una conexión a cada almacén desde el contenedor de administración (`10.77.0.2`, la primera IP libre); `search` abre 5 desde `10.77.0.1`. Tras `crash store-3`, el almacén nuevo abre 2 conexiones con cada uno de los otros 4 (la comprobación del arranque y la persistente) y cada uno de ellos abre 1 con él.
-- **Peticiones** (registros de los almacenes, campos `call`, `caller` y `peer`): de los clientes, `put` y `tombstones` (papel `uploader`) y `get`, `search` y `tombstones` (papel `listener`); entre almacenes, `survey`. Tras `kill store-4`, los cuatro restantes registraron `store lost` y se enviaron entre sí `put` con papel `store` para reponer las réplicas. Los almacenes no registran `ping` ni `stats`.
-- **Herramientas del operador** (`docker events`): `cluster.sh up` lanza `dtn-certs` en un contenedor con `--network none` antes de crear los nodos. `partition` y `heal` lanzan un contenedor `dtn-faults` por nodo; con la partición, la tabla `dtn_partition` aparece en la red del nodo (`nsenter … nft list tables`) y `heal` la quita. `netem` no se pudo observar: el núcleo del entorno no tiene `netem` (`Specified qdisc kind is unknown`); la flecha usa el mismo contenedor `dtn-faults`.
-- **TLS mutuo** (`openssl s_client` contra `10.77.0.11:7400`): el almacén presenta el certificado `store/store-1`, firmado por `drop-the-node authority`, y pide un certificado al cliente. Los certificados llevan su identidad como `dtn://PAPEL/NOMBRE`.
+Los registros no muestran `ping` ni `stats`, que no se anotan para no llenarlos: que existen se ve en el código (`internal/repair`, `cmd/dtn-admin`). Tampoco se observó la flecha de `tc netem`, porque el núcleo de esa máquina no lo tenía.

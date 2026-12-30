@@ -265,7 +265,7 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 
 	switch cmd.name {
 	case "play":
-		return play(ctx, c, cmd, out, errOut)
+		return play(ctx, c, cmd, log, out, errOut)
 	case "panel":
 		return servePanel(ctx, c, cfg, m, creds, cmd, log, out, client.NewHistory(historyOut))
 	case "upload":
@@ -317,7 +317,7 @@ func servePanel(ctx context.Context, c *client.Client, cfg config.Client, m memb
 			if cmd.headless {
 				return &playback.Headless{}, nil
 			}
-			return playback.NewSpeakers()
+			return playback.NewSpeakers(log)
 		},
 	}
 	allow := func(c *client.Client, role identity.Role) {
@@ -371,10 +371,10 @@ type exitCode int
 func (e exitCode) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 
 // play prints one line per event while the track plays, then the summary.
-func play(ctx context.Context, c *client.Client, cmd command, out, errOut io.Writer) error {
+func play(ctx context.Context, c *client.Client, cmd command, log *slog.Logger, out, errOut io.Writer) error {
 	var output playback.Output = &playback.Headless{}
 	if !cmd.headless {
-		speakers, err := playback.NewSpeakers()
+		speakers, err := playback.NewSpeakers(log)
 		if err != nil {
 			return dtnerr.Unavailable("%v", err)
 		}

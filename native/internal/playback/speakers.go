@@ -5,6 +5,7 @@ package playback
 import (
 	"encoding/binary"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -23,6 +24,7 @@ const speakersLatency = 200 * time.Millisecond
 
 // Speakers is the default sound card, through PortAudio.
 type Speakers struct {
+	log    *slog.Logger
 	mu     sync.Mutex
 	stream *portaudio.Stream
 	closed bool
@@ -30,7 +32,41 @@ type Speakers struct {
 	done   chan struct{}
 }
 
-func NewSpeakers() (Output, error) { return &Speakers{}, nil }
+func NewSpeakers(log *slog.Logger) (Output, error) { return &Speakers{log: log}, nil }
+
+// trouble counts what the card complains about. The session cannot see it: a
+// gap of the card's own making is heard but is not a stall. The first of each
+// kind is logged when it happens and the total at the end, so a card that
+// always complains does not fill the log.
+type trouble struct {
+	log          *slog.Logger
+	gaps, errors int
+}
+
+// note reports whether the block was lost, because of an error that is not a
+// late write.
+func (t *trouble) note(err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, portaudio.OutputUnderflowed):
+		if t.gaps++; t.gaps == 1 {
+			t.log.Warn("sound card gap", "detail", "audible, but not a stall")
+		}
+		return false
+	default:
+		if t.errors++; t.errors == 1 {
+			t.log.Error("sound card error", "error", err.Error())
+		}
+		return true
+	}
+}
+
+func (t *trouble) end() {
+	if t.gaps+t.errors > 0 {
+		t.log.Warn("sound card summary", "gaps", t.gaps, "errors", t.errors)
+	}
+}
 
 func (s *Speakers) Start(pull func([]byte)) error {
 	s.mu.Lock()
@@ -75,6 +111,8 @@ func (s *Speakers) open(samples []int16) (*portaudio.Stream, error) {
 // run asks the session for 20 ms and writes them until Close.
 func (s *Speakers) run(stream *portaudio.Stream, pull func([]byte), samples []int16) {
 	defer close(s.done)
+	card := trouble{log: s.log}
+	defer card.end()
 	block := make([]byte, len(samples)*2)
 	for {
 		select {
@@ -88,7 +126,7 @@ func (s *Speakers) run(stream *portaudio.Stream, pull func([]byte), samples []in
 		}
 		// A late write sounds as a gap but is not an error. Any other error
 		// keeps the pace of the card, without sound, so the session still ends.
-		if err := stream.Write(); err != nil && !errors.Is(err, portaudio.OutputUnderflowed) {
+		if card.note(stream.Write()) {
 			time.Sleep(time.Duration(blockFrames) * time.Second / SampleRate)
 		}
 	}
