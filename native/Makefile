@@ -25,3 +25,8 @@ vectors:
 proto:
 	go run github.com/bufbuild/buf/cmd/buf@v1.76.0 lint
 	go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate
+
+# Every pair of faults while clients play, upload and search. About 20 minutes.
+.PHONY: pairs
+pairs:
+	DTN_E2E=1 DTN_PAIRS=1 go test -count=1 -v -timeout 60m -run TestEveryPairOfFaults ./tests
