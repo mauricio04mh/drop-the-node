@@ -132,6 +132,9 @@ func New(cfg Config, o Options) *Session {
 // OpID identifies the operation.
 func (s *Session) OpID() string { return s.o.OpID }
 
+// Manifest is the track being played.
+func (s *Session) Manifest() objects.Manifest { return s.o.Manifest }
+
 // Subscribe has f called with every later event, in order, from one
 // goroutine, so a slow subscriber never delays the audio.
 func (s *Session) Subscribe(f func(Event)) {

@@ -352,7 +352,7 @@ Toda salida tiene también una versión en JSON (`--json`) para procesarla en lo
 
 Cada orden deja además un registro, con su configuración y cada operación con su `op_id`, en el archivo `DTN_LOG_FILE`. Ese registro nunca se mezcla con la salida; con `-v` se muestra también en la salida de errores.
 
-**Panel web.** `python -m dtn.panel` ofrece las mismas operaciones desde un navegador, más pausar y continuar, y muestra los mismos eventos de `play`, con el mismo contenido que `--json`. Solo atiende a la propia máquina. Un error de una operación llega con su clase y su `op_id`, como aquí (ver «Cómo se usa el sistema desde un navegador»).
+**Panel web.** `python -m dtn.panel` en el prototipo y `dtn panel` en la versión nativa ofrecen las mismas operaciones desde un navegador, más pausar y continuar, y muestran los mismos eventos de `play`, con el mismo contenido que `--json`. Solo atienden a la propia máquina. Un error de una operación llega con su clase y su `op_id`, como aquí (ver «Cómo se usa el sistema desde un navegador»).
 
 ---
 

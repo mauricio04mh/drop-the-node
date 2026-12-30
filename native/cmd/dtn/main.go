@@ -5,6 +5,7 @@
 //	dtn list
 //	dtn withdraw TRACK_ID --reason REASON [--only-track]
 //	dtn play TRACK_ID [--headless]
+//	dtn panel [--port PORT] [--with NAME]... [--faults SCRIPT] [--headless]
 //
 // Its exit code (play also exits with 130 when stopped with Ctrl-C) tells how the operation ended: 0 success, 2 Invalid,
 // 3 NotFound, 4 Unavailable (an uncertain outcome in upload and withdraw),
@@ -23,6 +24,7 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -36,6 +38,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/logs"
 	"github.com/mauricio04mh/drop-the-node/native/internal/members"
 	"github.com/mauricio04mh/drop-the-node/native/internal/objects"
+	"github.com/mauricio04mh/drop-the-node/native/internal/panel"
 	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 	"github.com/mauricio04mh/drop-the-node/native/internal/rpc"
 	"github.com/mauricio04mh/drop-the-node/native/internal/store"
@@ -65,6 +68,10 @@ const usage = `usage: dtn [--json] [-v] COMMAND
   withdraw TRACK_ID --reason REASON              withdraw a recording for good
            [--only-track]                        only this track, to correct its metadata
   play TRACK_ID [--headless]                     play a track
+  panel [--port PORT] [--headless]               a web page on 127.0.0.1 with the stores and the playback
+        [--with NAME]...                         also use NAME.crt and NAME.key, next to DTN_TLS_CERT, for
+                                                 what their role allows: upload or withdraw
+        [--faults SCRIPT]                        buttons that cause faults with SCRIPT: deploy/cluster.sh
 
   --json   machine-readable output
   -v       also show the log on standard error
@@ -83,6 +90,9 @@ type command struct {
 	title, artist, license string
 	reason                 string
 	onlyTrack, headless    bool
+	port                   int
+	with                   []string
+	faults                 string
 }
 
 // parse accepts options before and after the arguments they go with.
@@ -126,6 +136,18 @@ func parse(argv []string) (command, error) {
 		required = []string{"reason"}
 	case "play":
 		fs.BoolVar(&c.headless, "headless", false, "")
+	case "panel":
+		fs.IntVar(&c.port, "port", 8410, "")
+		fs.BoolVar(&c.headless, "headless", !playback.HasSpeakers, "")
+		fs.StringVar(&c.faults, "faults", "", "")
+		fs.Func("with", "", func(name string) error {
+			if name == "" || name != filepath.Base(name) {
+				return errors.New("a name, not a path")
+			}
+			c.with = append(c.with, name)
+			return nil
+		})
+		min, max = 0, 0
 	default:
 		return c, fmt.Errorf("unknown command %q", c.name)
 	}
@@ -244,6 +266,8 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 	switch cmd.name {
 	case "play":
 		return play(ctx, c, cmd, out, errOut)
+	case "panel":
+		return servePanel(ctx, c, cfg, m, creds, cmd, log, out, client.NewHistory(historyOut))
 	case "upload":
 		id, err := c.Upload(ctx, cmd.args[0], objects.Metadata{Title: cmd.title, Artist: cmd.artist, License: cmd.license})
 		if err != nil {
@@ -271,6 +295,74 @@ func execute(ctx context.Context, cmd command, cfg config.Client, log *slog.Logg
 		}
 	}
 	return nil
+}
+
+// servePanel serves the panel until Ctrl-C. It plays with the identity of this
+// client; it uploads and withdraws with the first one whose role allows it,
+// among this and those of --with.
+func servePanel(ctx context.Context, c *client.Client, cfg config.Client, m members.Members, creds *identity.Credentials,
+	cmd command, log *slog.Logger, out io.Writer, history *client.History) error {
+	var conns []*rpc.Conn
+	for _, s := range m.Stores {
+		conn, err := rpc.Dial(s.Name, s.Address, rpc.Params{NumStores: cfg.NumStores, Replicas: cfg.Replicas}, creds)
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		conns = append(conns, conn)
+	}
+	o := panel.Options{
+		Client: c, Members: m, Conns: conns, PingLimit: cfg.TimeoutMax, Log: log, MaxUpload: cfg.MaxUploadBytes,
+		Output: func() (playback.Output, error) {
+			if cmd.headless {
+				return &playback.Headless{}, nil
+			}
+			return playback.NewSpeakers()
+		},
+	}
+	allow := func(c *client.Client, role identity.Role) {
+		if o.Uploader == nil && rpc.MayPut(role, store.KindManifest) {
+			o.Uploader = c
+		}
+		if o.Curator == nil && rpc.MayPut(role, store.KindTombstone) {
+			o.Curator = c
+		}
+	}
+	allow(c, creds.Role)
+	for _, name := range cmd.with {
+		files := cfg.TLS
+		files.Cert = filepath.Join(filepath.Dir(cfg.TLS.Cert), name+".crt")
+		files.Key = filepath.Join(filepath.Dir(cfg.TLS.Cert), name+".key")
+		other, err := identity.Load(files)
+		if err != nil {
+			return err
+		}
+		log.Info("identity", "caller", other.String(), "expires", other.Expires)
+		stores, _, err := cluster.Connect(ctx, cfg, m, other, client.NewOpID(), log)
+		if err != nil {
+			return err
+		}
+		defer stores.Close()
+		allow(client.New(stores, cfg, log, history), other.Role)
+	}
+	if cmd.faults != "" {
+		script, err := exec.LookPath(cmd.faults)
+		if err != nil {
+			return &config.Error{Message: "--faults: " + err.Error()}
+		}
+		o.Faults = func(ctx context.Context, args ...string) error {
+			said, err := exec.CommandContext(ctx, script, args...).CombinedOutput()
+			if err != nil {
+				return fmt.Errorf("%s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(said)))
+			}
+			return nil
+		}
+	}
+	p := panel.New(o)
+	return p.Serve(ctx, cmd.port, func(url string) {
+		log.Info("panel", "url", url, "caller", creds.String())
+		fmt.Fprintf(out, "panel: %s (as %s; Ctrl-C ends it)\n", url, creds.String())
+	})
 }
 
 // exitCode ends the command with a code whose cause was already printed.

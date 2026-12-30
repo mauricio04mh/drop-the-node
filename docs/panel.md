@@ -18,6 +18,40 @@ Y abrir http://127.0.0.1:8410 en un navegador de la misma máquina. El panel no 
 
 El registro (configuración, órdenes recibidas y fallos provocados, cada uno con su hora) sale por la terminal y se añade a `logs/dtn.log`. Ctrl-C cierra el panel; los almacenes siguen en marcha hasta `python -m dtn.admin stop`.
 
+## Arrancarlo en la versión nativa
+
+Desde `native/`, con los nodos en marcha (`deploy/cluster.sh up`):
+
+```bash
+CGO_ENABLED=1 go build -tags portaudio -o bin/ ./cmd/dtn
+eval "$(deploy/cluster.sh env listener)"
+bin/dtn panel --with uploader --with curator --faults deploy/cluster.sh
+```
+
+Y abrir http://127.0.0.1:8410 (`--port` cambia el puerto).
+
+- **Permisos.** Cada `--with` añade un certificado: `uploader` permite subir y `curator`, retirar. Sin ellos, el panel busca y reproduce.
+- **Sonido.** Necesita PortAudio (en Ubuntu, el paquete `portaudio19-dev`). Para usar el panel sin sonido, basta con compilar sin `-tags portaudio` o arrancarlo con `--headless`.
+- **Fallos.** `--faults` añade a cada tarjeta de «Sistema» los botones de la tabla siguiente. Sin esa opción no aparecen, y los fallos se provocan desde una terminal.
+- **Qué mirar.** En «Sistema», la tarjeta resaltada es el almacén que entregó el último segmento. Al apagar su nodo pasa a «no responde», y los segmentos que le tocaban llegan de otros almacenes, enmarcados.
+
+| Botón | Qué hace | Orden de `cluster.sh` |
+|---|---|---|
+| Apagar nodo / Encender nodo | Para el nodo entero, como un corte de corriente. Vuelve con el disco que tenía | `kill`, `start` |
+| Matar proceso | Mata solo el almacén; su supervisor lo relanza | `crash` |
+| Colgar / Despertar | El almacén sigue vivo, pero no contesta | `freeze`, `resume` |
+| Aislar | Ni el cliente ni los demás almacenes llegan a él. Se puede aislar más de uno; cada uno queda solo | `partition` |
+| Ralentizar | Todo lo que envía el nodo tarda 300 ms más | `netem` |
+| Dañar copia | Cambia un byte de su copia del próximo segmento que serviría. Necesita una pista sonando | `corrupt` |
+| Vaciar disco | Apaga el nodo y lo arranca con el disco vacío. Pide confirmación | `lose-disk` |
+| Reparar la red | Deshace todos los aislamientos y retrasos | `heal` |
+
+Una etiqueta en la tarjeta recuerda el fallo que sigue activo. El panel solo conoce los que provocó él: si un almacén no responde y no tiene etiqueta, el fallo viene de otro sitio o el almacén está arrancando. Al cerrar el panel, los fallos siguen activos.
+
+No hay botón para reparar las copias: cada almacén lo hace por su cuenta.
+
+El resto de esta guía describe el panel del prototipo. La vista «Escuchar» es igual en los dos, salvo que en la versión nativa se puede retirar también una sola pista, para corregir sus datos.
+
 ## Vista «Escuchar»
 
 - **Biblioteca.** Busca por palabras del título o del artista; sin texto, lista todo. Si algún almacén no respondió, aparece «Resultado incompleto» con sus nombres: puede haber pistas que no se ven (contrato § 3.2).

@@ -1199,9 +1199,16 @@ La línea de comandos sirve a los guiones y a los experimentos, pero no deja ver
 
 La guía de uso, con un recorrido para demostrar cada fallo, está en `docs/panel.md`.
 
-El panel descrito es el del prototipo. Si la versión nativa lo tiene, sigue las mismas reglas: lo sirve el propio proceso cliente, solo para `127.0.0.1`, y provoca los fallos con las mismas órdenes que los guiones. No es una pasarela: no atiende a otros usuarios (ver «Qué interfaz se ofrece»).
-
 Comprobado con los almacenes reales y un navegador: con una pista sonando, congelar el almacén resaltado produjo cambios de fuente por petición duplicada y ningún corte; al reanudarlo volvió a servir; y dañar su copia de un segmento produjo un cambio de fuente con motivo `corrupt`. La pista terminó entera y sin cortes, y cada fallo quedó en el registro del panel.
+
+### El panel de la versión nativa
+
+La orden `dtn panel` sirve la misma página, con las mismas reglas de «Solo esta máquina». Se diferencia en cuatro cosas:
+
+- **Usa el certificado que cada operación necesita.** Un certificado tiene un solo papel, y ningún papel permite subir y retirar a la vez (ver «Quién puede hacer qué»). El panel puede recibir varios: sube con el de `uploader` y retira con el de `curator`. La página solo muestra las operaciones que permiten los certificados recibidos, y los almacenes lo comprueban en cada petición. Se descartaron dos alternativas: un papel que lo permita todo, porque quien solo necesita subir podría también retirar, y un panel por papel, porque obliga a trabajar con varias ventanas.
+- **Provoca fallos solo si se le pide al arrancar.** Con `--faults deploy/cluster.sh`, la página tiene botones para apagar y encender nodos, colgar o matar un almacén, aislarlo de la red, ralentizarlo, dañar una copia y vaciar un disco. El panel no sabe provocar ninguno: ejecuta la orden de `cluster.sh` que ya existe, así que un fallo es el mismo desde el panel que desde la terminal y queda en el mismo registro. Sin esa opción, el panel es un cliente más. Se descartó que los almacenes aceptaran órdenes de fallo por la red: cualquiera con el certificado adecuado podría tumbarlos, y un nodo apagado no puede recibir la orden de encenderse. A cambio, mientras el panel esté abierto con esa opción, quien use la máquina puede apagar nodos desde el navegador.
+- **Una orden de reproducir sustituye a la anterior, aunque esta todavía se esté abriendo.** Abrir una pista puede tardar unos 2 s si un almacén no contesta, y en ese tiempo puede llegar otra orden. Lo mismo vale para detener.
+- **El sonido depende de cómo se compile `dtn`** (ver «Salida de audio»). Sin altavoces, reproduce con el mismo reloj que `--headless`, así que los cortes se miden igual.
 
 ---
 

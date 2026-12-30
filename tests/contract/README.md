@@ -64,7 +64,7 @@ Las pruebas con `prototype_only` comprueban el otro lado: que el prototipo recha
 | El audio entregado es idéntico byte a byte al subido | `dtn play --headless` no saca el audio, solo los eventos. | Las pruebas de reproducción de cada versión |
 | Lo que el contrato formula con «puede» (por ejemplo, que suene una pista retirada si al empezar no contestan N almacenes) | El contrato permite que pase y que no pase: no hay nada que exigir. Lo obligatorio, el aviso `withdrawal_checked = false`, sí se prueba aquí. | — |
 | Los objetivos: sin cortes con 2 almacenes caídos, la reparación copia las lápidas a todos | Son medidas que dependen de la máquina y de la carga, no un resultado que se apruebe o se suspenda. | Experimentos E1–E5 (`docs/experiments/`) |
-| Pausar y continuar, y el panel web | `dtn` no tiene orden para pausar, y el panel solo existe en el prototipo. | Prototipo: `test_pause_freezes_the_position_and_resume_continues`, `test_paused_time_is_not_stall_time` y `test_panel.py`. Nativa: `TestPausedTimeIsNeitherPlayedNorStalled` |
+| Pausar y continuar, y el panel web | `dtn` no tiene orden para pausar, y el panel se usa desde un navegador. | Prototipo: `test_pause_freezes_the_position_and_resume_continues`, `test_paused_time_is_not_stall_time` y `test_panel.py`. Nativa: `TestPausedTimeIsNeitherPlayedNorStalled` y las de `internal/panel` |
 
 ## Detalles que la batería tolera
 
