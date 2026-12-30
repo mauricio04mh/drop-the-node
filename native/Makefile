@@ -34,3 +34,17 @@ proto:
 .PHONY: pairs
 pairs:
 	DTN_E2E=1 DTN_PAIRS=1 go test -count=1 -v -timeout 60m -run TestEveryPairOfFaults ./tests
+
+# What the pairs leave out: the default times (30 minutes), more data (20), a
+# second fault during the repair (15) and a bad network (10). ROUNDS=1 repeats
+# each case once, and CASE is what go test takes after the name of the test,
+# such as CASE=/network/kill.slow. Each run adds a line to
+# tests/logs/pair-cases.jsonl and leaves the log of its repair next to it.
+.PHONY: pairs-defaults pairs-catalogue pairs-repair pairs-network
+pairs-defaults: TEST = TestPairsWithDefaultTimes
+pairs-catalogue: TEST = TestPairWithACatalogue
+pairs-repair: TEST = TestAFaultDuringTheRepair
+pairs-network: TEST = TestPairsWithABadNetwork
+pairs-defaults pairs-catalogue pairs-repair pairs-network:
+	DTN_E2E=1 DTN_PAIR_CASES=1 DTN_PAIR_ROUNDS=$(ROUNDS) DTN_RESULTS=logs/pair-cases.jsonl \
+		go test -count=1 -v -timeout 90m -run '^$(TEST)$$$(CASE)' ./tests

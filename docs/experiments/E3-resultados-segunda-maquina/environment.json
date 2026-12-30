@@ -1,0 +1,24 @@
+{
+  "commit": "529c359",
+  "commit_note": "el sistema y pairs_test.go son los de ese commit; los casos nuevos están en pair_cases_test.go. La red lenta con relevo se ejecutó después, con la corrección de la reparación",
+  "cpus": 12,
+  "cpu": "Intel Core i7-1255U",
+  "memory_gb": 14,
+  "platform": "Linux 7.0.0-48-generic x86_64",
+  "docker": "29.9.2",
+  "go": "1.26.8",
+  "ffmpeg": "8.0.1-3ubuntu2",
+  "netem": "sch_netem del núcleo, con cluster.sh netem",
+  "other_load": "unos veinte contenedores ajenos en marcha, cuatro en reinicio continuo; desde el ensayo de los plazos por defecto, además, cinco nodos de demostración como procesos locales",
+  "files": {
+    "ronda-1..3.jsonl": "los 15 pares y el control, una ronda por archivo",
+    "plazos-por-defecto.jsonl": "caso A",
+    "mas-datos.jsonl": "caso B",
+    "fallo-durante-la-reparacion.jsonl": "caso C",
+    "red-mala.jsonl": "caso D",
+    "registro-red-lenta-1..3.jsonl": "lo que registraron los almacenes sobre la reparación en las tres repeticiones de la red lenta",
+    "ensayo-no-cuenta.jsonl": "una repetición previa de cada caso para probar el programa; no cuenta",
+    "red-lenta-con-relevo.jsonl": "la red lenta repetida cinco veces, con la corrección de la reparación",
+    "registro-red-lenta-con-relevo-1..5.jsonl": "lo que registraron los almacenes sobre la reparación en esas cinco"
+  }
+}
