@@ -56,7 +56,8 @@ type Repairer struct {
 	trigger  chan string // why a round should run soon
 
 	mu    sync.Mutex
-	peers map[string]*peer // every member but this store
+	peers map[string]*peer     // every member but this store
+	short map[string]time.Time // own objects that lack copies, and since when
 }
 
 // peer is what this store remembers of another one.
@@ -225,6 +226,7 @@ type Report struct {
 	Lost     []string // did not answer and count no more
 	Objects  int      // in this store
 	Copied   int
+	Relieved int // of those copied, the ones another store had to make
 	Failed   int // copies that will be tried again in the next round
 	Unused   int // own copies removed because no track uses them
 	Extra    int // own copies removed because there were too many
@@ -254,10 +256,17 @@ func (r *Repairer) Round(ctx context.Context, reason string) (Report, error) {
 	r.mu.Unlock()
 
 	report.Objects = len(surveys[r.store.Name()].Inventory)
-	restore, remove := plan(view{
+	restore, remove, short := plan(view{
 		self: r.store.Name(), names: r.names, replicas: r.replicas, grace: r.cfg.Grace,
-		surveys: surveys, presumed: r.presumption(),
+		surveys: surveys, presumed: r.presumption(), relief: reliefRounds * r.cfg.Interval,
+		overdue: func(id string) time.Duration {
+			if since, ok := r.shortSince(id); ok {
+				return started.Sub(since)
+			}
+			return 0
+		},
 	})
+	r.noteShort(short, started)
 	bytes := r.restore(ctx, restore, &report)
 	r.remove(ctx, remove, &report)
 	report.Duration = time.Since(started)
@@ -266,9 +275,37 @@ func (r *Repairer) Round(ctx context.Context, reason string) (Report, error) {
 		Unused: int64(report.Unused), Extra: int64(report.Extra), Pending: int64(report.Failed),
 	})
 	r.log.Info("repair round", "op_id", report.OpID, "reason", reason, "silent", report.Silent, "lost", report.Lost,
-		"objects", report.Objects, "copied", report.Copied, "copied_bytes", bytes, "failed", report.Failed,
+		"objects", report.Objects, "copied", report.Copied, "copied_bytes", bytes, "relieved", report.Relieved, "failed", report.Failed,
 		"unused", report.Unused, "extra", report.Extra, "ms", report.Duration.Milliseconds())
 	return report, nil
+}
+
+// reliefRounds is how many intervals a store lets another one try before it
+// makes its copies. A round may take 1.25 intervals to come, so in two the
+// other has had one for sure.
+const reliefRounds = 2
+
+func (r *Repairer) shortSince(id string) (time.Time, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	since, ok := r.short[id]
+	return since, ok
+}
+
+// noteShort remembers since when each object lacks copies, and forgets those
+// that no longer do.
+func (r *Repairer) noteShort(ids []string, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	short := make(map[string]time.Time, len(ids))
+	for _, id := range ids {
+		since, ok := r.short[id]
+		if !ok {
+			since = now
+		}
+		short[id] = since
+	}
+	r.short = short
 }
 
 // survey asks every store at once, itself included. The answer of a store is
@@ -308,9 +345,10 @@ func (r *Repairer) survey(ctx context.Context, op string) (map[string]store.Surv
 // restore makes the copies, a few at a time, and returns their bytes.
 func (r *Repairer) restore(ctx context.Context, all []restoration, report *Report) (bytes int64) {
 	type job struct {
-		id     string
-		size   int64
-		target string
+		id       string
+		size     int64
+		target   string
+		relieves string
 	}
 	jobs := make(chan job)
 	var mu sync.Mutex
@@ -324,7 +362,7 @@ func (r *Repairer) restore(ctx context.Context, all []restoration, report *Repor
 				mu.Unlock()
 				var err error
 				if !skip && ctx.Err() == nil {
-					err = r.copy(ctx, report.OpID, j.id, j.size, j.target)
+					err = r.copy(ctx, report.OpID, j.id, j.size, j.target, j.relieves)
 				}
 				mu.Lock()
 				switch {
@@ -338,6 +376,9 @@ func (r *Repairer) restore(ctx context.Context, all []restoration, report *Repor
 					}
 				default:
 					report.Copied++
+					if j.relieves != "" {
+						report.Relieved++
+					}
 					bytes += j.size
 				}
 				mu.Unlock()
@@ -346,7 +387,7 @@ func (r *Repairer) restore(ctx context.Context, all []restoration, report *Repor
 	}
 	for _, o := range all {
 		for _, target := range o.targets {
-			jobs <- job{o.id, o.size, target}
+			jobs <- job{o.id, o.size, target, o.relieves}
 		}
 	}
 	close(jobs)
@@ -361,7 +402,7 @@ func (e *localError) Unwrap() error { return e.error }
 
 // copy sends this store's copy to target, which checks its hash like any
 // other write. The object goes through in parts and never whole in memory.
-func (r *Repairer) copy(ctx context.Context, op, id string, size int64, target string) error {
+func (r *Repairer) copy(ctx context.Context, op, id string, size int64, target, relieves string) error {
 	timeout := r.cfg.Timeout + time.Duration(float64(size)/r.cfg.MinWriteRate*float64(time.Second))
 	stored, err := patiently(ctx, func(attempt int) (store.Stored, error) {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -385,7 +426,11 @@ func (r *Repairer) copy(ctx context.Context, op, id string, size int64, target s
 	if err != nil {
 		result = err.Error()
 	}
-	r.log.Info("copy", "op_id", op, "id", id, "to", target, "bytes", size, "result", result)
+	attrs := []any{"op_id", op, "id", id, "to", target, "bytes", size, "result", result}
+	if relieves != "" {
+		attrs = append(attrs, "relieves", relieves)
+	}
+	r.log.Info("copy", attrs...)
 	return err
 }
 

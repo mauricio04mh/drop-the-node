@@ -31,6 +31,7 @@ type system struct {
 	manifest   bool     // some store has the manifest of track
 	tombstoned *store.Tombstoned
 	age        time.Duration
+	overdue    time.Duration // how long every holder has seen it lack copies
 }
 
 // decisions is what every store that answers would do about x.
@@ -60,7 +61,7 @@ func (s system) decisions() (restore, remove []string) {
 			surveys[name] = sv
 			break
 		}
-		a, b := plan(view{self: self, names: names, replicas: 3, grace: time.Hour, surveys: surveys,
+		a, b, _ := plan(view{relief: time.Minute, overdue: func(string) time.Duration { return s.overdue }, self: self, names: names, replicas: 3, grace: time.Hour, surveys: surveys,
 			presumed: func(name, _ string) bool {
 				return slices.Contains(s.silent, name) && slices.Contains(s.holders, name)
 			}})
@@ -92,6 +93,11 @@ func TestPlan(t *testing.T) {
 		"a lost holder does not":                {s: system{holders: home, lost: []string{o[0]}, manifest: true}, restore: []string{o[1] + ">" + o[3]}},
 		"two lost": {s: system{holders: home, lost: []string{o[0], o[1]}, manifest: true},
 			restore: []string{o[2] + ">" + o[3], o[2] + ">" + o[4]}},
+		"the first holder does not manage: the second helps": {s: system{holders: []string{o[0], o[1]}, manifest: true, overdue: time.Minute},
+			restore: []string{o[0] + ">" + o[2], o[1] + ">" + o[2]}},
+		"nor the second: the third too, wherever they are": {s: system{kind: store.KindTombstone, holders: home, overdue: 2 * time.Minute},
+			restore: []string{o[0] + ">" + o[3], o[0] + ">" + o[4], o[1] + ">" + o[3], o[1] + ">" + o[4], o[2] + ">" + o[3], o[2] + ">" + o[4]}},
+		"not yet":                {s: system{holders: []string{o[0], o[1]}, manifest: true, overdue: 59 * time.Second}, restore: []string{o[0] + ">" + o[2]}},
 		"nobody left to copy to": {s: system{holders: home, lost: []string{o[0], o[3], o[4]}, manifest: true}},
 
 		"unused and old": {s: system{holders: home, age: old}, remove: []string{home[0] + " unused", home[1] + " unused", home[2] + " unused"}},
@@ -120,6 +126,8 @@ func TestPlan(t *testing.T) {
 		}
 		restore, remove := c.s.decisions()
 		slices.Sort(c.remove)
+		slices.Sort(c.restore)
+		slices.Sort(restore)
 		slices.Sort(remove)
 		if !slices.Equal(restore, c.restore) || !slices.Equal(remove, c.remove) {
 			t.Errorf("%s: restore %v, want %v; remove %v, want %v", name, restore, c.restore, remove, c.remove)
@@ -130,11 +138,11 @@ func TestPlan(t *testing.T) {
 func TestTheObjectWithFewestReplicasGoesFirst(t *testing.T) {
 	a, b := ids.Of([]byte("a")), ids.Of([]byte("b"))
 	item := func(id string) store.InventoryItem { return store.InventoryItem{ID: id, Kind: store.KindManifest} }
-	restore, _ := plan(view{self: "s1", names: []string{"s1", "s2", "s3"}, replicas: 3, surveys: map[string]store.Survey{
+	restore, _, short := plan(view{self: "s1", names: []string{"s1", "s2", "s3"}, replicas: 3, surveys: map[string]store.Survey{
 		"s1": {Inventory: []store.InventoryItem{item(a), item(b)}},
 		"s2": {},
 	}, presumed: func(_, id string) bool { return id == a }})
-	if len(restore) != 2 || restore[0].id != b || restore[1].id != a {
+	if len(short) != 2 || len(restore) != 2 || restore[0].id != b || restore[1].id != a {
 		t.Errorf("%+v", restore)
 	}
 }
