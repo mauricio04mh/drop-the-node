@@ -1240,7 +1240,7 @@ Una pista larga tiene cientos de segmentos. Escribirlos uno detrás de otro hace
 
 ### Decisión
 
-**En paralelo, con un máximo de `DTN_UPLOAD_PARALLELISM` escrituras simultáneas.** Cada escritura en un almacén tiene un plazo que depende del tamaño del objeto: el plazo adaptativo de la lectura más el tiempo que tardaría el disco a `DTN_MIN_WRITE_MBPS`. Si lo supera, el almacén pasa a sospechoso y la réplica se escribe también en el siguiente del orden; la escritura lenta sigue en curso y cuenta si termina antes. Un plazo fijo sospecharía de todos los almacenes con los objetos grandes, o esperaría demasiado con los pequeños: un almacén vivo pero colgado detendría la subida hasta su plazo total. La reparación usa el mismo plazo al copiar. El manifiesto se escribe solo cuando todo lo demás está confirmado.
+**En paralelo, con un máximo de `DTN_UPLOAD_PARALLELISM` escrituras simultáneas.** Cada escritura en un almacén tiene un plazo que depende del tamaño del objeto: el plazo adaptativo de la lectura más el tiempo que tardaría en escribirse a `DTN_MIN_WRITE_MBPS`, contando el disco y la red. Si lo supera, el almacén pasa a sospechoso y la réplica se escribe también en el siguiente del orden; la escritura lenta sigue en curso y cuenta si termina antes. Un plazo fijo sospecharía de todos los almacenes con los objetos grandes, o esperaría demasiado con los pequeños: un almacén vivo pero colgado detendría la subida hasta su plazo total. La reparación usa el mismo plazo al copiar. El manifiesto se escribe solo cuando todo lo demás está confirmado.
 
 ---
 
@@ -1460,7 +1460,7 @@ Cada garantía de este documento tiene que poder comprobarse con evidencia (prin
 | `DTN_RETRY_BUDGET` | 0,2 | Fracción máxima de reintentos y duplicaciones sobre las peticiones de un cliente en los últimos 10 s. Solo en la versión nativa. |
 | `DTN_TIMEOUT_MIN_MS` | 200 | Mínimo del plazo de sospecha. |
 | `DTN_TIMEOUT_MAX_MS` | 2000 | Máximo del plazo de sospecha. |
-| `DTN_MIN_WRITE_MBPS` | 10 | Caudal mínimo de escritura que se espera de un disco sano, en MB/s; da el plazo de cada escritura según el tamaño del objeto. |
+| `DTN_MIN_WRITE_MBPS` | 2,5 | Caudal mínimo que se espera al escribir en un almacén sano, con la red de por medio, en MB/s; da el plazo de cada escritura según el tamaño del objeto. En el prototipo, 10. |
 | `DTN_GIVE_UP_SECONDS` | 30 | Tiempo máximo sin conseguir un fragmento antes de terminar con `Unavailable`. |
 | `DTN_READ_ATTEMPT_SECONDS` | 5 | Duración máxima de un intento de leer un fragmento; después se abandona y se reintenta. |
 | `DTN_RETRY_FIRST_MS` | 100 | Primera espera entre reintentos de un fragmento que ninguna réplica sirvió; se duplica en cada reintento. |
@@ -1492,11 +1492,25 @@ Cada garantía de este documento tiene que poder comprobarse con evidencia (prin
 
 Todos se leen en un solo sitio y con la misma regla: una variable sin definir o vacía conserva su valor por defecto, y cualquier otro valor debe tener el formato correcto y pasar la validación antes de que el proceso haga nada. Cada componente recibe solo los parámetros que usa.
 
-Los valores por defecto son un punto de partida y se ajustarán con mediciones.
+### Valores fijados con medidas
+
+Cuatro de ellos se midieron en los cinco nodos, sin retraso de red y con 20 y 80 ms añadidos (experimento E5). Los demás son un punto de partida.
+
+| Variable | Medida que lo justifica | Si es más corto o más bajo | Si es más largo o más alto |
+|---|---|---|---|
+| `DTN_STORE_LOST_SECONDS` = 60 | Un almacén apagado 40 s no provoca ninguna copia, y uno perdido se repone en 71 s | Con 15 o 30, ese mismo apagado de 40 s copia en vano lo que guarda (39–92 MB en la prueba) | Con 120, los objetos pasan 128 s con una réplica menos en vez de 71 |
+| `DTN_MIN_WRITE_MBPS` = 2,5 | Con 80 ms, la reparación recupera las 3 copias de originales de 26 MB en 3 de 3 ejecuciones | El plazo se alarga: si un almacén se cuelga a mitad de una escritura grande, se tarda más en sustituirlo. La espera no pasa de unos 13 s, lo que tarda la conexión en comprobar que el otro lado no responde | Con 10, esas copias se cortan y se reintentan sin terminar nunca (0 de 3); con 5, 1 de 3 |
+| `DTN_HEDGE_MIN_MS` = 20 | Un cliente que empieza a leer duplica 0,5 de cada 100 lecturas | Con 0–10 duplica de 3 a 6 de cada 100, sin bajar la latencia | Con 50 o 100, un almacén que se vuelve lento sube el percentil 99 de 27 ms a 54 o 104 |
+| `DTN_RETRY_BUDGET` = 0,2 | Con un almacén lento, el percentil 99 es de 20 ms | Con 0 o 0,1 sube a unos 46 ms | Con 0,5 baja de 78 a 49 ms si hay 20 ms de retraso, y sin él no cambia; con 1, en sobrecarga aumentan los intentos |
+
+`DTN_HEDGE_MIN_MS` solo influye sin retraso de red: con 20 ms o más, el retraso adaptativo ya lo supera.
+
+| Tipo | Declaración |
+|---|---|
+| Límite | Con muchas escrituras pequeñas a la vez y retraso de red, algunas superan su plazo aunque el almacén esté sano. Depende de `DTN_TIMEOUT_MIN_MS`, no de `DTN_MIN_WRITE_MBPS`. No se pierde nada: la réplica se escribe también en el siguiente almacén del orden. |
 
 ---
 
 ## Cuestiones abiertas
 
-- **Valores por medir en varios nodos.** El plazo de escritura según el tamaño (`DTN_MIN_WRITE_MBPS`) se midió con el disco, no con la red de por medio; `DTN_STORE_LOST_SECONDS`, `DTN_HEDGE_MIN_MS` y `DTN_RETRY_BUDGET` son valores de partida. Se fijan con mediciones en el despliegue por nodos.
 - **Usar el sistema desde un navegador remoto.** Exigiría pasarelas sin estado, al menos tres, y reproducir en el navegador (ver «Qué interfaz se ofrece»). No forma parte del diseño actual.

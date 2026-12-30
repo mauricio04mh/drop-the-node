@@ -1,4 +1,4 @@
-.PHONY: test race lint vectors proto e2e
+.PHONY: test race lint vectors proto e2e tune
 
 # Every package with its tests.
 test:
@@ -11,6 +11,10 @@ race:
 # Against real nodes: starts the cluster of deploy/cluster.sh if it is not up.
 e2e:
 	DTN_E2E=1 go test -count=1 -v -timeout 40m ./tests
+
+# What the values of four parameters are based on (E5). About two hours.
+tune:
+	DTN_E2E=1 DTN_TUNE=1 go test -count=1 -v -timeout 180m -run TestTune ./tests
 
 lint:
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "$$unformatted"; exit 1; fi
