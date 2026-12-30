@@ -1,0 +1,144 @@
+MS     PROCESS    EVENT           ATTEMPT  DETAIL
+0.0    client#    operation                args={"artist":"drop-the-node","file":"/tmp/dtn-e6-audio/tono-440-20s.flac","license":"CC0-1.0","title":"Tono 440"} operation=upload pid=28753
+359.9  store-1#1  request         1        call=tombstones caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:52384 priority=foreground
+359.9  store-1#1  response        1        call=tombstones caller=uploader/uploader id=49b38fc8a7… ms=0.04 peer=10.77.0.1:52384 priority=foreground result=ok
+360.3  client#    attempt         1        call=tombstones ms=1.192 pid=28753 result=ok store=store-1
+360.4  store-4#1  request         1        call=tombstones caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:51042 priority=foreground
+360.6  store-2#1  request         1        call=tombstones caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:34946 priority=foreground
+360.9  store-2#1  response        1        call=tombstones caller=uploader/uploader id=49b38fc8a7… ms=0.343 peer=10.77.0.1:34946 priority=foreground result=ok
+361.3  store-3#1  request         1        call=tombstones caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:47520 priority=foreground
+361.5  store-4#1  response        1        call=tombstones caller=uploader/uploader id=49b38fc8a7… ms=1.09 peer=10.77.0.1:51042 priority=foreground result=ok
+361.7  client#    attempt         1        call=tombstones ms=2.711 pid=28753 result=ok store=store-2
+361.7  store-5#1  request         1        call=tombstones caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:58420 priority=foreground
+361.9  store-3#1  response        1        call=tombstones caller=uploader/uploader id=49b38fc8a7… ms=0.6 peer=10.77.0.1:47520 priority=foreground result=ok
+361.9  client#    attempt         1        call=tombstones ms=2.802 pid=28753 result=ok store=store-4
+361.9  store-5#1  response        1        call=tombstones caller=uploader/uploader id=49b38fc8a7… ms=0.224 peer=10.77.0.1:58420 priority=foreground result=ok
+362.2  client#    attempt         1        call=tombstones ms=3.212 pid=28753 result=ok store=store-5
+362.3  client#    attempt         1        call=tombstones ms=3.227 pid=28753 result=ok store=store-3
+366.0  store-4#1  request         1        call=put caller=uploader/uploader id=f0cb37645c… peer=10.77.0.1:51042 priority=foreground
+369.1  store-4#1  response        1        call=put caller=uploader/uploader id=f0cb37645c… ms=3.083 peer=10.77.0.1:51042 priority=foreground result=ok
+371.9  store-2#1  request         1        call=put caller=uploader/uploader id=f1d093b42c… peer=10.77.0.1:34946 priority=foreground
+371.9  store-3#1  request         1        call=put caller=uploader/uploader id=678051d74b… peer=10.77.0.1:47520 priority=foreground
+373.1  client#    attempt         1        call=put ms=8.939 pid=28753 result=ok store=store-4
+374.3  store-5#1  request         1        call=put caller=uploader/uploader id=f0cb37645c… peer=10.77.0.1:58420 priority=foreground
+376.1  store-1#1  request         1        call=put caller=uploader/uploader id=f0cb37645c… peer=10.77.0.1:52384 priority=foreground
+376.1  store-5#1  request         1        call=put caller=uploader/uploader id=6e80c8ee6d… peer=10.77.0.1:58420 priority=foreground
+380.0  store-4#1  request         1        call=put caller=uploader/uploader id=e955ffa5f1… peer=10.77.0.1:51042 priority=foreground
+380.2  store-2#1  response        1        call=put caller=uploader/uploader id=f1d093b42c… ms=8.32 peer=10.77.0.1:34946 priority=foreground result=ok
+380.6  client#    attempt         1        call=put ms=16.275 pid=28753 result=ok store=store-2
+381.2  store-3#1  request         1        call=put caller=uploader/uploader id=e955ffa5f1… peer=10.77.0.1:47520 priority=foreground
+382.3  store-5#1  response        1        call=put caller=uploader/uploader id=f0cb37645c… ms=7.912 peer=10.77.0.1:58420 priority=foreground result=ok
+383.0  store-3#1  request         1        call=put caller=uploader/uploader id=9e77cc133a… peer=10.77.0.1:47520 priority=foreground
+383.1  store-3#1  response        1        call=put caller=uploader/uploader id=678051d74b… ms=11.136 peer=10.77.0.1:47520 priority=foreground result=ok
+383.7  client#    attempt         1        call=put ms=15.541 pid=28753 result=ok store=store-3
+384.8  store-4#1  request         1        call=put caller=uploader/uploader id=4f863b5fb0… peer=10.77.0.1:51042 priority=foreground
+385.6  store-3#1  response        1        call=put caller=uploader/uploader id=9e77cc133a… ms=2.605 peer=10.77.0.1:47520 priority=foreground result=ok
+385.6  store-4#1  request         1        call=put caller=uploader/uploader id=9e77cc133a… peer=10.77.0.1:51042 priority=foreground
+385.7  store-3#1  response        1        call=put caller=uploader/uploader id=e955ffa5f1… ms=4.503 peer=10.77.0.1:47520 priority=foreground result=ok
+385.9  client#    attempt         1        call=put ms=13.747 pid=28753 result=ok store=store-3
+386.2  store-2#1  request         1        call=put caller=uploader/uploader id=baa1f617d9… peer=10.77.0.1:34946 priority=foreground
+386.4  store-4#1  request         1        call=put caller=uploader/uploader id=f1d093b42c… peer=10.77.0.1:51042 priority=foreground
+386.5  client#    attempt         1        call=put ms=16.778 pid=28753 result=ok store=store-3
+387.1  store-1#1  request         1        call=put caller=uploader/uploader id=baa1f617d9… peer=10.77.0.1:52384 priority=foreground
+388.0  store-2#1  request         1        call=put caller=uploader/uploader id=678051d74b… peer=10.77.0.1:34946 priority=foreground
+388.2  store-4#1  response        1        call=put caller=uploader/uploader id=e955ffa5f1… ms=8.167 peer=10.77.0.1:51042 priority=foreground result=ok
+388.5  client#    attempt         1        call=put ms=18.601 pid=28753 result=ok store=store-4
+389.2  store-5#1  response        1        call=put caller=uploader/uploader id=6e80c8ee6d… ms=13.033 peer=10.77.0.1:58420 priority=foreground result=ok
+389.5  store-1#1  request         1        call=put caller=uploader/uploader id=f1d093b42c… peer=10.77.0.1:52384 priority=foreground
+389.6  store-4#1  response        1        call=put caller=uploader/uploader id=f1d093b42c… ms=3.232 peer=10.77.0.1:51042 priority=foreground result=ok
+389.9  store-2#1  request         1        call=put caller=uploader/uploader id=6e80c8ee6d… peer=10.77.0.1:34946 priority=foreground
+390.6  client#    attempt         1        call=put ms=22.07 pid=28753 result=ok store=store-4
+390.7  store-5#1  request         1        call=put caller=uploader/uploader id=baa1f617d9… peer=10.77.0.1:58420 priority=foreground
+391.3  store-4#1  response        1        call=put caller=uploader/uploader id=4f863b5fb0… ms=6.544 peer=10.77.0.1:51042 priority=foreground result=ok
+391.4  store-4#1  response        1        call=put caller=uploader/uploader id=9e77cc133a… ms=5.768 peer=10.77.0.1:51042 priority=foreground result=ok
+391.5  client#    attempt         1        call=put ms=28.582 pid=28753 result=ok store=store-4
+391.9  client#    attempt         1        call=put ms=19.754 pid=28753 result=ok store=store-4
+392.4  client#    attempt         1        call=put ms=26.902 pid=28753 result=ok store=store-5
+392.5  client#    attempt         1        call=put ms=26.348 pid=28753 result=ok store=store-5
+392.6  store-1#1  request         1        call=put caller=uploader/uploader id=6e80c8ee6d… peer=10.77.0.1:52384 priority=foreground
+393.3  store-1#1  response        1        call=put caller=uploader/uploader id=6e80c8ee6d… ms=0.718 peer=10.77.0.1:52384 priority=foreground result=ok
+393.4  store-2#1  request         1        call=put caller=uploader/uploader id=4f863b5fb0… peer=10.77.0.1:34946 priority=foreground
+394.3  store-1#1  response        1        call=put caller=uploader/uploader id=baa1f617d9… ms=7.214 peer=10.77.0.1:52384 priority=foreground result=ok
+394.9  store-1#1  response        1        call=put caller=uploader/uploader id=f0cb37645c… ms=18.762 peer=10.77.0.1:52384 priority=foreground result=ok
+395.4  store-1#1  request         1        call=put caller=uploader/uploader id=4f863b5fb0… peer=10.77.0.1:52384 priority=foreground
+396.6  store-1#1  response        1        call=put caller=uploader/uploader id=4f863b5fb0… ms=1.137 peer=10.77.0.1:52384 priority=foreground result=ok
+396.8  client#    attempt         1        call=put ms=34.257 pid=28753 result=ok store=store-1
+396.9  client#    attempt         1        call=put ms=28.345 pid=28753 result=ok store=store-1
+396.9  client#    attempt         1        call=put ms=31.406 pid=28753 result=ok store=store-1
+396.9  client#    attempt         1        call=put ms=29.558 pid=28753 result=ok store=store-1
+398.1  store-1#1  request         1        call=put caller=uploader/uploader id=9e77cc133a… peer=10.77.0.1:52384 priority=foreground
+399.2  store-1#1  response        1        call=put caller=uploader/uploader id=f1d093b42c… ms=9.67 peer=10.77.0.1:52384 priority=foreground result=ok
+399.4  store-1#1  request         1        call=put caller=uploader/uploader id=3e9e88f605… peer=10.77.0.1:52384 priority=foreground
+400.0  store-2#1  response        1        call=put caller=uploader/uploader id=6e80c8ee6d… ms=10.06 peer=10.77.0.1:34946 priority=foreground result=ok
+400.0  store-1#1  request         1        call=put caller=uploader/uploader id=678051d74b… peer=10.77.0.1:52384 priority=foreground
+400.4  store-1#1  response        1        call=put caller=uploader/uploader id=9e77cc133a… ms=2.292 peer=10.77.0.1:52384 priority=foreground result=ok
+400.7  client#    attempt         1        call=put ms=32.15 pid=28753 result=ok store=store-1
+400.7  client#    attempt         1        call=put ms=30.019 pid=28753 result=ok store=store-1
+401.5  store-1#1  response        1        call=put caller=uploader/uploader id=3e9e88f605… ms=2.049 peer=10.77.0.1:52384 priority=foreground result=ok
+401.9  store-2#1  response        1        call=put caller=uploader/uploader id=baa1f617d9… ms=15.643 peer=10.77.0.1:34946 priority=foreground result=ok
+402.5  store-2#1  response        1        call=put caller=uploader/uploader id=4f863b5fb0… ms=9.158 peer=10.77.0.1:34946 priority=foreground result=ok
+402.8  store-1#1  response        1        call=put caller=uploader/uploader id=678051d74b… ms=2.719 peer=10.77.0.1:52384 priority=foreground result=ok
+402.9  store-3#1  request         1        call=put caller=uploader/uploader id=f7bfe7114a… peer=10.77.0.1:47520 priority=foreground
+403.0  store-2#1  response        1        call=put caller=uploader/uploader id=678051d74b… ms=14.969 peer=10.77.0.1:34946 priority=foreground result=ok
+403.9  client#    attempt         1        call=put ms=37.329 pid=28753 result=ok store=store-2
+403.9  client#    attempt         1        call=put ms=35.817 pid=28753 result=ok store=store-1
+404.7  client#    attempt         1        call=put ms=36.167 pid=28753 result=ok store=store-2
+405.2  store-4#1  request         1        call=put caller=uploader/uploader id=3e9e88f605… peer=10.77.0.1:51042 priority=foreground
+405.6  store-1#1  request         1        call=put caller=uploader/uploader id=f7bfe7114a… peer=10.77.0.1:52384 priority=foreground
+406.1  store-5#1  request         1        call=put caller=uploader/uploader id=3fac0c6c5a… peer=10.77.0.1:58420 priority=foreground
+406.3  client#    attempt         1        call=put ms=38.154 pid=28753 result=ok store=store-2
+406.3  client#    attempt         1        call=put ms=43.792 pid=28753 result=ok store=store-2
+406.3  client#    attempt         1        call=put ms=8.981 pid=28753 result=ok store=store-1
+406.7  store-3#1  request         1        call=put caller=uploader/uploader id=17d509b1f7… peer=10.77.0.1:47520 priority=foreground
+407.1  store-1#1  request         1        call=put caller=uploader/uploader id=17d509b1f7… peer=10.77.0.1:52384 priority=foreground
+409.9  store-4#1  request         1        call=put caller=uploader/uploader id=197ffcfc14… peer=10.77.0.1:51042 priority=foreground
+409.9  store-5#1  response        1        call=put caller=uploader/uploader id=3fac0c6c5a… ms=3.769 peer=10.77.0.1:58420 priority=foreground result=ok
+410.8  store-1#1  request         1        call=put caller=uploader/uploader id=197ffcfc14… peer=10.77.0.1:52384 priority=foreground
+410.8  store-3#1  response        1        call=put caller=uploader/uploader id=f7bfe7114a… ms=7.875 peer=10.77.0.1:47520 priority=foreground result=ok
+411.0  store-2#1  request         1        call=put caller=uploader/uploader id=3fac0c6c5a… peer=10.77.0.1:34946 priority=foreground
+411.1  store-3#1  request         1        call=put caller=uploader/uploader id=3fac0c6c5a… peer=10.77.0.1:47520 priority=foreground
+411.4  client#    attempt         1        call=put ms=10.572 pid=28753 result=ok store=store-3
+411.6  store-3#1  response        1        call=put caller=uploader/uploader id=17d509b1f7… ms=4.918 peer=10.77.0.1:47520 priority=foreground result=ok
+411.8  client#    attempt         1        call=put ms=9.388 pid=28753 result=ok store=store-3
+412.3  store-5#1  request         1        call=put caller=uploader/uploader id=e955ffa5f1… peer=10.77.0.1:58420 priority=foreground
+412.5  store-5#1  request         1        call=put caller=uploader/uploader id=3e9e88f605… peer=10.77.0.1:58420 priority=foreground
+412.5  store-5#1  request         1        call=put caller=uploader/uploader id=f7bfe7114a… peer=10.77.0.1:58420 priority=foreground
+413.2  store-2#1  response        1        call=put caller=uploader/uploader id=3fac0c6c5a… ms=2.146 peer=10.77.0.1:34946 priority=foreground result=ok
+413.3  store-4#1  response        1        call=put caller=uploader/uploader id=3e9e88f605… ms=8.109 peer=10.77.0.1:51042 priority=foreground result=ok
+413.4  client#    attempt         1        call=put ms=7.019 pid=28753 result=ok store=store-2
+413.4  store-4#1  response        1        call=put caller=uploader/uploader id=197ffcfc14… ms=3.512 peer=10.77.0.1:51042 priority=foreground result=ok
+413.5  client#    attempt         1        call=put ms=16.142 pid=28753 result=ok store=store-4
+413.5  client#    attempt         1        call=put ms=5.702 pid=28753 result=ok store=store-4
+413.9  store-3#1  response        1        call=put caller=uploader/uploader id=3fac0c6c5a… ms=2.777 peer=10.77.0.1:47520 priority=foreground result=ok
+414.0  store-1#1  response        1        call=put caller=uploader/uploader id=f7bfe7114a… ms=8.397 peer=10.77.0.1:52384 priority=foreground result=ok
+414.1  store-1#1  response        1        call=put caller=uploader/uploader id=197ffcfc14… ms=3.307 peer=10.77.0.1:52384 priority=foreground result=ok
+414.1  client#    attempt         1        call=put ms=12.933 pid=28753 result=ok store=store-1
+414.1  client#    attempt         1        call=put ms=7.72 pid=28753 result=ok store=store-3
+414.3  client#    attempt         1        call=put ms=6.028 pid=28753 result=ok store=store-1
+414.3  store-1#1  response        1        call=put caller=uploader/uploader id=17d509b1f7… ms=7.193 peer=10.77.0.1:52384 priority=foreground result=ok
+414.5  client#    attempt         1        call=put ms=10.852 pid=28753 result=ok store=store-1
+414.8  store-5#1  response        1        call=put caller=uploader/uploader id=baa1f617d9… ms=24.136 peer=10.77.0.1:58420 priority=foreground result=ok
+415.9  store-5#1  response        1        call=put caller=uploader/uploader id=3e9e88f605… ms=3.472 peer=10.77.0.1:58420 priority=foreground result=ok
+416.0  client#    attempt         1        call=put ms=47.851 pid=28753 result=ok store=store-5
+416.0  client#    attempt         1        call=put ms=12.075 pid=28753 result=ok store=store-5
+416.2  store-5#1  request         1        call=put caller=uploader/uploader id=197ffcfc14… peer=10.77.0.1:58420 priority=foreground
+416.2  store-5#1  response        1        call=put caller=uploader/uploader id=e955ffa5f1… ms=3.915 peer=10.77.0.1:58420 priority=foreground result=ok
+416.4  store-5#1  request         1        call=put caller=uploader/uploader id=17d509b1f7… peer=10.77.0.1:58420 priority=foreground
+417.4  client#    attempt         1        call=put ms=20.42 pid=28753 result=ok store=store-5
+417.5  client#    attempt         1        call=put ms=47.794 pid=28753 result=ok store=store-5
+417.6  store-5#1  response        1        call=put caller=uploader/uploader id=f7bfe7114a… ms=5.114 peer=10.77.0.1:58420 priority=foreground result=ok
+417.6  store-5#1  response        1        call=put caller=uploader/uploader id=17d509b1f7… ms=1.207 peer=10.77.0.1:58420 priority=foreground result=ok
+417.7  store-5#1  response        1        call=put caller=uploader/uploader id=197ffcfc14… ms=1.502 peer=10.77.0.1:58420 priority=foreground result=ok
+417.8  client#    attempt         1        call=put ms=12.982 pid=28753 result=ok store=store-5
+418.0  client#    attempt         1        call=put ms=17.163 pid=28753 result=ok store=store-5
+418.0  client#    attempt         1        call=put ms=10.443 pid=28753 result=ok store=store-5
+418.6  store-5#1  request         1        call=put caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:58420 priority=foreground
+419.2  store-3#1  request         1        call=put caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:47520 priority=foreground
+419.7  store-4#1  request         1        call=put caller=uploader/uploader id=49b38fc8a7… peer=10.77.0.1:51042 priority=foreground
+420.0  store-5#1  response        1        call=put caller=uploader/uploader id=49b38fc8a7… ms=1.422 peer=10.77.0.1:58420 priority=foreground result=ok
+420.2  store-3#1  response        1        call=put caller=uploader/uploader id=49b38fc8a7… ms=1.036 peer=10.77.0.1:47520 priority=foreground result=ok
+420.4  client#    attempt         1        call=put ms=2.361 pid=28753 result=ok store=store-5
+420.5  client#    attempt         1        call=put ms=2.478 pid=28753 result=ok store=store-3
+421.0  store-4#1  response        1        call=put caller=uploader/uploader id=49b38fc8a7… ms=1.322 peer=10.77.0.1:51042 priority=foreground result=ok
+421.3  client#    attempt         1        call=put ms=2.861 pid=28753 result=ok store=store-4
+421.6  client#    operation done           ms=421.562 operation=upload pid=28753 result=ok

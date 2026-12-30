@@ -1,0 +1,165 @@
+MS       PROCESS    EVENT       ATTEMPT  DETAIL
+0.0      client#    operation            args={"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098"} operation=play pid=15667
+0.6      store-1#1  request     1        call=get caller=listener/listener id=09db944cd1… peer=10.77.0.1:44210 priority=foreground
+1.0      store-1#1  response    1        call=get caller=listener/listener id=09db944cd1… ms=0.362 peer=10.77.0.1:44210 priority=foreground result=ok
+1.3      client#    attempt     1        call=get ms=1.232 pid=15667 result=ok store=store-1
+2.0      store-2#1  request     1        call=tombstones caller=listener/listener id=09db944cd1… peer=10.77.0.1:46036 priority=foreground
+2.0      store-2#1  response    1        call=tombstones caller=listener/listener id=09db944cd1… ms=0.025 peer=10.77.0.1:46036 priority=foreground result=ok
+2.1      store-1#1  request     1        call=tombstones caller=listener/listener id=09db944cd1… peer=10.77.0.1:44210 priority=foreground
+2.1      store-1#1  response    1        call=tombstones caller=listener/listener id=09db944cd1… ms=0.014 peer=10.77.0.1:44210 priority=foreground result=ok
+2.3      client#    attempt     1        call=tombstones ms=0.627 pid=15667 result=ok store=store-2
+2.7      client#    attempt     1        call=tombstones ms=1.1 pid=15667 result=ok store=store-1
+1794.9   client#    attempt     1        call=tombstones ms=1793.355 pid=15667 result=Unavailable store=store-5
+1794.9   client#    attempt     1        call=tombstones ms=1793.237 pid=15667 result=Unavailable store=store-3
+1795.0   client#    attempt     1        call=tombstones ms=1793.296 pid=15667 result=Unavailable store=store-4
+1796.0   client#    play start           pid=15667 segments=31 track=09db944cd1… withdrawal_checked=false
+1797.0   store-2#1  request     1        call=get caller=listener/listener id=5b81f51508… peer=10.77.0.1:46036 priority=foreground
+1797.3   store-2#1  request     1        call=get caller=listener/listener id=f0cb37645c… peer=10.77.0.1:46036 priority=foreground
+1797.8   store-2#1  response    1        call=get caller=listener/listener id=f0cb37645c… ms=0.461 peer=10.77.0.1:46036 priority=foreground result=ok
+1798.0   client#    attempt     1        call=get ms=1.654 pid=15667 result=ok store=store-2
+1798.0   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=-1
+1798.5   store-1#1  request     1        call=get caller=listener/listener id=8f9fd682dd… peer=10.77.0.1:44210 priority=foreground
+1798.7   store-2#1  response    1        call=get caller=listener/listener id=5b81f51508… ms=1.682 peer=10.77.0.1:46036 priority=foreground result=ok
+1798.8   store-1#1  request     1        call=get caller=listener/listener id=f7ad16d19b… peer=10.77.0.1:44210 priority=foreground
+1798.9   store-1#1  request     1        call=get caller=listener/listener id=35b9b60289… peer=10.77.0.1:44210 priority=foreground
+1798.9   store-1#1  request     1        call=get caller=listener/listener id=16e8121a15… peer=10.77.0.1:44210 priority=foreground
+1798.9   store-1#1  request     1        call=get caller=listener/listener id=d9e97174df… peer=10.77.0.1:44210 priority=foreground
+1799.3   store-2#1  request     1        call=get caller=listener/listener id=4e0be2358a… peer=10.77.0.1:46036 priority=foreground
+1799.3   store-2#1  request     1        call=get caller=listener/listener id=2133f2f0f0… peer=10.77.0.1:46036 priority=foreground
+1800.3   store-2#1  response    1        call=get caller=listener/listener id=2133f2f0f0… ms=0.935 peer=10.77.0.1:46036 priority=foreground result=ok
+1800.3   store-2#1  response    1        call=get caller=listener/listener id=4e0be2358a… ms=1.037 peer=10.77.0.1:46036 priority=foreground result=ok
+1803.1   store-1#1  response    1        call=get caller=listener/listener id=f7ad16d19b… ms=4.279 peer=10.77.0.1:44210 priority=foreground result=ok
+1803.4   store-1#1  response    1        call=get caller=listener/listener id=8f9fd682dd… ms=4.891 peer=10.77.0.1:44210 priority=foreground result=ok
+1803.9   store-1#1  response    1        call=get caller=listener/listener id=35b9b60289… ms=4.971 peer=10.77.0.1:44210 priority=foreground result=ok
+1804.3   store-1#1  response    1        call=get caller=listener/listener id=16e8121a15… ms=5.411 peer=10.77.0.1:44210 priority=foreground result=ok
+1804.7   store-1#1  response    1        call=get caller=listener/listener id=d9e97174df… ms=5.764 peer=10.77.0.1:44210 priority=foreground result=ok
+1805.9   client#    attempt     1        call=get ms=9.356 pid=15667 result=ok store=store-2
+1806.1   client#    attempt     1        call=get ms=9.676 pid=15667 result=ok store=store-2
+1806.1   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=5
+1806.2   client#    play event           data={"store":"store-2","wait_ms":9.5} kind=segment_received pid=15667 segment=5
+1806.2   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=1
+1806.2   client#    play event           data={"store":"store-2","wait_ms":9.7} kind=segment_received pid=15667 segment=1
+1806.5   client#    attempt     1        call=get ms=9.98 pid=15667 result=ok store=store-2
+1806.5   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=3
+1806.5   client#    play event           data={"store":"store-2","wait_ms":10} kind=segment_received pid=15667 segment=3
+1806.5   client#    attempt     1        call=get ms=9.977 pid=15667 result=ok store=store-1
+1806.6   client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=6
+1806.6   client#    play event           data={"store":"store-1","wait_ms":9.9} kind=segment_received pid=15667 segment=6
+1807.4   client#    attempt     1        call=get ms=11.203 pid=15667 result=ok store=store-1
+1807.4   client#    attempt     1        call=get ms=10.886 pid=15667 result=ok store=store-1
+1807.9   client#    attempt     1        call=get ms=11.48 pid=15667 result=ok store=store-1
+1808.1   client#    attempt     1        call=get ms=11.649 pid=15667 result=ok store=store-1
+1808.2   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=7
+1808.2   client#    play event           data={"store":"store-1","wait_ms":11.2} kind=segment_received pid=15667 segment=7
+1808.4   client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=4
+1808.4   client#    play event           data={"store":"store-1","wait_ms":10.9} kind=segment_received pid=15667 segment=4
+1808.5   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=0
+1808.5   client#    play event           data={"store":"store-1","wait_ms":11.7} kind=segment_received pid=15667 segment=0
+1808.5   client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=2
+1808.5   client#    play event           data={"store":"store-1","wait_ms":11.7} kind=segment_received pid=15667 segment=2
+1980.9   client#    play event           data={"time_to_start":1.981,"withdrawal_checked":false} kind=started pid=15667 segment=0
+1982.2   store-1#1  request     1        call=get caller=listener/listener id=6ec7e045cf… peer=10.77.0.1:44210 priority=foreground
+1983.9   store-1#1  response    1        call=get caller=listener/listener id=6ec7e045cf… ms=1.546 peer=10.77.0.1:44210 priority=foreground result=ok
+1984.6   client#    attempt     1        call=get ms=3.855 pid=15667 result=ok store=store-1
+1984.7   client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=8
+1984.7   client#    play event           data={"store":"store-1","wait_ms":4} kind=segment_received pid=15667 segment=8
+3981.6   store-1#1  request     1        call=get caller=listener/listener id=2013d13df1… peer=10.77.0.1:44210 priority=foreground
+3982.2   store-1#1  response    1        call=get caller=listener/listener id=2013d13df1… ms=0.646 peer=10.77.0.1:44210 priority=foreground result=ok
+3982.8   client#    attempt     1        call=get ms=1.808 pid=15667 result=ok store=store-1
+3982.9   client#    play event           data={"store":"store-1","wait_ms":2} kind=segment_received pid=15667 segment=9
+5981.9   store-2#1  request     1        call=get caller=listener/listener id=0735413c1c… peer=10.77.0.1:46036 priority=foreground
+5982.6   store-2#1  response    1        call=get caller=listener/listener id=0735413c1c… ms=0.664 peer=10.77.0.1:46036 priority=foreground result=ok
+5983.1   client#    attempt     1        call=get ms=1.71 pid=15667 result=ok store=store-2
+5983.3   client#    play event           data={"store":"store-2","wait_ms":1.8} kind=segment_received pid=15667 segment=10
+7982.0   store-1#1  request     1        call=get caller=listener/listener id=69c56f2eca… peer=10.77.0.1:44210 priority=foreground
+7982.7   store-1#1  response    1        call=get caller=listener/listener id=69c56f2eca… ms=0.729 peer=10.77.0.1:44210 priority=foreground result=ok
+7983.2   client#    attempt     1        call=get ms=1.74 pid=15667 result=ok store=store-1
+7983.4   client#    play event           data={"store":"store-1","wait_ms":1.8} kind=segment_received pid=15667 segment=11
+9981.7   store-2#1  request     1        call=get caller=listener/listener id=05283391ac… peer=10.77.0.1:46036 priority=foreground
+9982.4   store-2#1  response    1        call=get caller=listener/listener id=05283391ac… ms=0.708 peer=10.77.0.1:46036 priority=foreground result=ok
+9983.0   client#    attempt     1        call=get ms=1.836 pid=15667 result=ok store=store-2
+9983.1   client#    play event           data={"store":"store-2","wait_ms":2} kind=segment_received pid=15667 segment=12
+11982.4  store-1#1  request     1        call=get caller=listener/listener id=7ce73ccbbe… peer=10.77.0.1:44210 priority=foreground
+11983.2  store-1#1  response    1        call=get caller=listener/listener id=7ce73ccbbe… ms=0.729 peer=10.77.0.1:44210 priority=foreground result=ok
+11983.8  client#    attempt     1        call=get ms=1.986 pid=15667 result=ok store=store-1
+11983.9  client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=13
+11984.0  client#    play event           data={"store":"store-1","wait_ms":2.1} kind=segment_received pid=15667 segment=13
+13981.9  store-2#1  request     1        call=get caller=listener/listener id=7410fd2efa… peer=10.77.0.1:46036 priority=foreground
+13982.5  store-2#1  response    1        call=get caller=listener/listener id=7410fd2efa… ms=0.601 peer=10.77.0.1:46036 priority=foreground result=ok
+13983.2  client#    attempt     1        call=get ms=1.977 pid=15667 result=ok store=store-2
+13983.2  client#    play event           data={"store":"store-2","wait_ms":2.1} kind=segment_received pid=15667 segment=14
+15982.2  store-2#1  request     1        call=get caller=listener/listener id=db3e5eaad9… peer=10.77.0.1:46036 priority=foreground
+15982.9  store-2#1  response    1        call=get caller=listener/listener id=db3e5eaad9… ms=0.72 peer=10.77.0.1:46036 priority=foreground result=ok
+15983.5  client#    attempt     1        call=get ms=1.817 pid=15667 result=ok store=store-2
+15983.6  client#    play event           data={"store":"store-2","wait_ms":2} kind=segment_received pid=15667 segment=15
+17981.3  store-1#1  request     1        call=get caller=listener/listener id=9ce7703233… peer=10.77.0.1:44210 priority=foreground
+17981.9  store-1#1  response    1        call=get caller=listener/listener id=9ce7703233… ms=0.604 peer=10.77.0.1:44210 priority=foreground result=ok
+17982.5  client#    attempt     1        call=get ms=1.695 pid=15667 result=ok store=store-1
+17982.6  client#    play event           data={"store":"store-1","wait_ms":1.8} kind=segment_received pid=15667 segment=16
+19981.9  store-2#1  request     1        call=get caller=listener/listener id=6e52d57f18… peer=10.77.0.1:46036 priority=foreground
+19982.8  store-2#1  response    1        call=get caller=listener/listener id=6e52d57f18… ms=0.884 peer=10.77.0.1:46036 priority=foreground result=ok
+19983.5  client#    attempt     1        call=get ms=2.116 pid=15667 result=ok store=store-2
+19983.6  client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=17
+19983.7  client#    play event           data={"store":"store-2","wait_ms":2.2} kind=segment_received pid=15667 segment=17
+21981.5  store-1#1  request     1        call=get caller=listener/listener id=c1c65f3921… peer=10.77.0.1:44210 priority=foreground
+21982.1  store-1#1  response    1        call=get caller=listener/listener id=c1c65f3921… ms=0.641 peer=10.77.0.1:44210 priority=foreground result=ok
+21982.6  client#    attempt     1        call=get ms=1.698 pid=15667 result=ok store=store-1
+21982.7  client#    play event           data={"preferred":"store-5","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=18
+21982.7  client#    play event           data={"store":"store-1","wait_ms":1.8} kind=segment_received pid=15667 segment=18
+23981.8  store-1#1  request     1        call=get caller=listener/listener id=428de43b8a… peer=10.77.0.1:44210 priority=foreground
+23982.6  store-1#1  response    1        call=get caller=listener/listener id=428de43b8a… ms=0.771 peer=10.77.0.1:44210 priority=foreground result=ok
+23983.3  client#    attempt     1        call=get ms=2.042 pid=15667 result=ok store=store-1
+23983.4  client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=19
+23983.5  client#    play event           data={"store":"store-1","wait_ms":2.2} kind=segment_received pid=15667 segment=19
+25982.5  store-2#1  request     1        call=get caller=listener/listener id=bdf694c51a… peer=10.77.0.1:46036 priority=foreground
+25983.8  store-2#1  response    1        call=get caller=listener/listener id=bdf694c51a… ms=1.272 peer=10.77.0.1:46036 priority=foreground result=ok
+25984.3  client#    attempt     1        call=get ms=2.38 pid=15667 result=ok store=store-2
+25984.4  client#    play event           data={"store":"store-2","wait_ms":2.5} kind=segment_received pid=15667 segment=20
+27981.9  store-2#1  request     1        call=get caller=listener/listener id=8b89cf2fd1… peer=10.77.0.1:46036 priority=foreground
+27982.8  store-2#1  response    1        call=get caller=listener/listener id=8b89cf2fd1… ms=0.9 peer=10.77.0.1:46036 priority=foreground result=ok
+27983.4  client#    attempt     1        call=get ms=1.988 pid=15667 result=ok store=store-2
+27983.5  client#    play event           data={"store":"store-2","wait_ms":2.1} kind=segment_received pid=15667 segment=21
+29981.8  store-2#1  request     1        call=get caller=listener/listener id=6d5346c71c… peer=10.77.0.1:46036 priority=foreground
+29982.4  store-2#1  response    1        call=get caller=listener/listener id=6d5346c71c… ms=0.621 peer=10.77.0.1:46036 priority=foreground result=ok
+29982.9  client#    attempt     1        call=get ms=1.667 pid=15667 result=ok store=store-2
+29983.0  client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=22
+29983.1  client#    play event           data={"store":"store-2","wait_ms":1.8} kind=segment_received pid=15667 segment=22
+31983.1  store-1#1  request     1        call=get caller=listener/listener id=b5317817fc… peer=10.77.0.1:44210 priority=foreground
+31984.2  store-1#1  response    1        call=get caller=listener/listener id=b5317817fc… ms=1.084 peer=10.77.0.1:44210 priority=foreground result=ok
+31984.7  client#    attempt     1        call=get ms=2.919 pid=15667 result=ok store=store-1
+31984.8  client#    play event           data={"store":"store-1","wait_ms":3.1} kind=segment_received pid=15667 segment=23
+33981.3  store-1#1  request     1        call=get caller=listener/listener id=1bc315b7ce… peer=10.77.0.1:44210 priority=foreground
+33981.9  store-1#1  response    1        call=get caller=listener/listener id=1bc315b7ce… ms=0.608 peer=10.77.0.1:44210 priority=foreground result=ok
+33982.6  client#    attempt     1        call=get ms=1.763 pid=15667 result=ok store=store-1
+33982.7  client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=24
+33982.7  client#    play event           data={"store":"store-1","wait_ms":1.9} kind=segment_received pid=15667 segment=24
+35982.2  store-1#1  request     1        call=get caller=listener/listener id=a7c403b26b… peer=10.77.0.1:44210 priority=foreground
+35982.9  store-1#1  response    1        call=get caller=listener/listener id=a7c403b26b… ms=0.74 peer=10.77.0.1:44210 priority=foreground result=ok
+35983.6  client#    attempt     1        call=get ms=2.02 pid=15667 result=ok store=store-1
+35983.7  client#    play event           data={"store":"store-1","wait_ms":2.1} kind=segment_received pid=15667 segment=25
+37981.9  store-1#1  request     1        call=get caller=listener/listener id=935f1df4a0… peer=10.77.0.1:44210 priority=foreground
+37982.7  store-1#1  response    1        call=get caller=listener/listener id=935f1df4a0… ms=0.759 peer=10.77.0.1:44210 priority=foreground result=ok
+37983.3  client#    attempt     1        call=get ms=1.948 pid=15667 result=ok store=store-1
+37983.4  client#    play event           data={"store":"store-1","wait_ms":2.1} kind=segment_received pid=15667 segment=26
+39981.6  store-1#1  request     1        call=get caller=listener/listener id=4469dba8a9… peer=10.77.0.1:44210 priority=foreground
+39982.2  store-1#1  response    1        call=get caller=listener/listener id=4469dba8a9… ms=0.62 peer=10.77.0.1:44210 priority=foreground result=ok
+39982.7  client#    attempt     1        call=get ms=1.556 pid=15667 result=ok store=store-1
+39982.8  client#    play event           data={"preferred":"store-4","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=27
+39982.8  client#    play event           data={"store":"store-1","wait_ms":1.7} kind=segment_received pid=15667 segment=27
+41982.3  store-2#1  request     1        call=get caller=listener/listener id=5cd464dadc… peer=10.77.0.1:46036 priority=foreground
+41983.0  store-2#1  response    1        call=get caller=listener/listener id=5cd464dadc… ms=0.753 peer=10.77.0.1:46036 priority=foreground result=ok
+41983.5  client#    attempt     1        call=get ms=1.819 pid=15667 result=ok store=store-2
+41983.5  client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=28
+41983.6  client#    play event           data={"store":"store-2","wait_ms":1.9} kind=segment_received pid=15667 segment=28
+43982.0  store-1#1  request     1        call=get caller=listener/listener id=2bc279a7c7… peer=10.77.0.1:44210 priority=foreground
+43982.6  store-1#1  response    1        call=get caller=listener/listener id=2bc279a7c7… ms=0.567 peer=10.77.0.1:44210 priority=foreground result=ok
+43983.1  client#    attempt     1        call=get ms=1.586 pid=15667 result=ok store=store-1
+43983.3  client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-1"} kind=source_switch pid=15667 segment=29
+43983.3  client#    play event           data={"store":"store-1","wait_ms":1.7} kind=segment_received pid=15667 segment=29
+45982.0  store-2#1  request     1        call=get caller=listener/listener id=abe2b68587… peer=10.77.0.1:46036 priority=foreground
+45982.5  store-2#1  response    1        call=get caller=listener/listener id=abe2b68587… ms=0.523 peer=10.77.0.1:46036 priority=foreground result=ok
+45982.7  client#    attempt     1        call=get ms=1.347 pid=15667 result=ok store=store-2
+45982.8  client#    play event           data={"preferred":"store-3","reason":"suspect","store":"store-2"} kind=source_switch pid=15667 segment=30
+45982.8  client#    play event           data={"store":"store-2","wait_ms":1.4} kind=segment_received pid=15667 segment=30
+61981.0  client#    play event           data={} kind=finished pid=15667 segment=-1
+61981.5  client#    play end             pid=15667 summary={"op_id":"669d240ba5557bbc","outcome":"finished","segments_by_store":{"store-1":18,"store-2":13},"segments_delivered":31,"segments_total":31,"source_switches":20,"stall_seconds":0,"stalls":0,"time_to_start":1.981,"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098","withdrawal_checked":false}

@@ -1,0 +1,13 @@
+MS      PROCESS    EVENT             ATTEMPT  DETAIL
+0.0     client#    operation                  args={"artist":"drop-the-node","file":"/tmp/dtn-e6-audio/tono-784-20s.flac","license":"CC0-1.0","title":"Tono 784"} operation=upload pid=18855
+373.8   store-1#1  request           1        call=tombstones caller=uploader/uploader id=9e20a79a8f… peer=10.77.0.1:48684 priority=foreground
+373.8   store-1#1  response          1        call=tombstones caller=uploader/uploader id=9e20a79a8f… ms=0.044 peer=10.77.0.1:48684 priority=foreground result=ok
+374.0   client#    attempt           1        call=tombstones ms=0.69 pid=18855 result=ok store=store-1
+374.3   store-2#1  request           1        call=tombstones caller=uploader/uploader id=9e20a79a8f… peer=10.77.0.1:54334 priority=foreground
+374.3   store-2#1  response          1        call=tombstones caller=uploader/uploader id=9e20a79a8f… ms=0.019 peer=10.77.0.1:54334 priority=foreground result=ok
+374.6   client#    attempt           1        call=tombstones ms=1.333 pid=18855 result=ok store=store-2
+1793.6  client#    attempt           1        call=tombstones ms=1420.292 pid=18855 result=Unavailable store=store-4
+1793.7  client#    attempt           1        call=tombstones ms=1420.46 pid=18855 result=Unavailable store=store-5
+1793.8  client#    attempt           1        call=tombstones ms=1420.467 pid=18855 result=Unavailable store=store-3
+1794.4  client#    operation failed           error=cannot rule out that the track was withdrawn: too many stores unreachable; nothing was written operation=upload pid=18855
+1794.5  client#    operation done             ms=1794.462 operation=upload pid=18855 result=Unavailable

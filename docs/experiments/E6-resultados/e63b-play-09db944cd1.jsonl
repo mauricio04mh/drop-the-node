@@ -1,0 +1,25 @@
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-5","reason":"suspect","segment":null,"store":"store-2","t":1.8}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-4","reason":"suspect","segment":5,"store":"store-2","t":1.805}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":5,"store":"store-2","t":1.805,"wait_ms":8.6}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-4","reason":"suspect","segment":1,"store":"store-2","t":1.805}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":1,"store":"store-2","t":1.805,"wait_ms":8.8}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-3","reason":"suspect","segment":4,"store":"store-1","t":1.806}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":4,"store":"store-1","t":1.806,"wait_ms":9.1}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-5","reason":"suspect","segment":3,"store":"store-2","t":1.806}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":3,"store":"store-2","t":1.806,"wait_ms":9.4}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-5","reason":"suspect","segment":2,"store":"store-1","t":1.807}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":2,"store":"store-1","t":1.807,"wait_ms":10.4}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-5","reason":"suspect","segment":0,"store":"store-1","t":1.807}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":0,"store":"store-1","t":1.807,"wait_ms":10.8}
+{"event":"started","op_id":"fd1e163213b5e6d0","segment":0,"t":1.894,"time_to_start":1.894,"withdrawal_checked":false}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-4","reason":"suspect","segment":8,"store":"store-1","t":1.897}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":8,"store":"store-1","t":1.897,"wait_ms":2.5}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":9,"store":"store-1","t":3.897,"wait_ms":2.7}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":10,"store":"store-2","t":5.897,"wait_ms":2.3}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":11,"store":"store-1","t":7.896,"wait_ms":1.3}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":12,"store":"store-2","t":9.897,"wait_ms":2.1}
+{"event":"source_switch","op_id":"fd1e163213b5e6d0","preferred":"store-4","reason":"suspect","segment":13,"store":"store-1","t":11.897}
+{"event":"segment_received","op_id":"fd1e163213b5e6d0","segment":13,"store":"store-1","t":11.897,"wait_ms":2}
+{"event":"stall_start","op_id":"fd1e163213b5e6d0","segment":5,"t":13.875}
+{"error":"Unavailable","event":"failed","message":"no replica of segment 6 answered for 30s: Unavailable: deadline passed reading f7ad16d19ba012beadef092dd0d5fa07e7ceb471e20cb4a4027ae7c1367a051b [op fd1e163213b5e6d0]","op_id":"fd1e163213b5e6d0","segment":5,"t":31.797}
+{"summary":{"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098","op_id":"fd1e163213b5e6d0","outcome":"failed","withdrawal_checked":false,"time_to_start":1.894,"stalls":1,"stall_seconds":17.922,"source_switches":9,"segments_by_store":{"store-1":7,"store-2":5},"segments_delivered":6,"segments_total":31,"error":"Unavailable","message":"no replica of segment 6 answered for 30s: Unavailable: deadline passed reading f7ad16d19ba012beadef092dd0d5fa07e7ceb471e20cb4a4027ae7c1367a051b [op fd1e163213b5e6d0]"}}

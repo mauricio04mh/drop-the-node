@@ -1,6 +1,6 @@
 # Informe, parte 1: servicio, arquitectura y componentes
 
-Esta parte describe la versión nativa, en Go: qué servicio ofrece y qué garantiza, qué procesos la forman y cómo se comunican, qué hace cada componente, cómo responde a las diecisiete decisiones que pide el curso y qué ponía Ray que ahora pone código propio. La parte 2 del informe sigue una operación de principio a fin y explica los fallos dobles.
+Esta parte describe la versión nativa, en Go: qué servicio ofrece y qué garantiza, qué procesos la forman y cómo se comunican, qué hace cada componente, cómo responde a las diecisiete decisiones que pide el curso y qué ponía Ray que ahora pone código propio. La [parte 2](2-operacion-y-fallos.md) del informe sigue una operación de principio a fin y explica los fallos dobles.
 
 El documento rector es [decisions.md](../decisions.md): aquí se resume cada decisión y se remite a su sección, citada entre comillas («…»). Lo que no se repite aquí (alternativas, costes, mediciones) está allí. Las rutas de código son relativas a `native/`. Los valores son los de por defecto. El prototipo sobre Ray solo aparece donde hace algo distinto.
 

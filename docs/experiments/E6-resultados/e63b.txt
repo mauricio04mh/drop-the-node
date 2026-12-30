@@ -1,0 +1,19 @@
+STORE    ADDRESS          STATE  INCARNATION  OBJECTS  TIME
+store-1  10.77.0.11:7400  up     1            0        6.1 ms
+store-2  10.77.0.12:7400  up     1            0        6.1 ms
+store-3  10.77.0.13:7400  up     1            0        5.4 ms
+store-4  10.77.0.14:7400  up     1            0        7.4 ms
+store-5  10.77.0.15:7400  up     1            0        6.2 ms
+[21:04:50] partición: client,store-1,store-2 | el resto
+[21:04:51] pista 49b38fc8a7…: manifiesto y segmentos con alguna copia en store-1 o store-2: 11 de 13; faltan: manifiesto, segmento 5
+[21:04:52] pista fe84bef5bb…: manifiesto y segmentos con alguna copia en store-1 o store-2: 33 de 33
+[21:04:52] pista 09db944cd1…: manifiesto y segmentos con alguna copia en store-1 o store-2: 28 de 33; faltan: segmento 6, segmento 7, segmento 18, segmento 22, segmento 30
+[21:04:54] upload: código 4 en 2.0 s: {"error":"Unavailable","message":"cannot rule out that the track was withdrawn: too many stores unreachable; nothing was written","op_id":"8b18305601abc15b"}
+[21:04:57] search: código 0 en 2.0 s: {"complete":false,"unreachable":["store-3","store-4","store-5"],"titles":["Tono 523","Tono 659"]}
+[21:04:59] list: código 0 en 2.0 s: {"complete":false,"unreachable":["store-3","store-4","store-5"],"titles":["Tono 523","Tono 659"]}
+[21:05:01] play 49b38fc8a7…: código 4 en 2.0 s: 0 segmentos recibidos;  {"error":"Unavailable","message":"49b38fc8a755172fcc4005f4ec49e14c941b3ac75e477d5a5861a9474c163a93 not found in the stores that answered, but 3 did not","op_id":"3fea77c39f869ddc"}
+[21:06:03] play fe84bef5bb…: código 0 en 62.1 s: 31 segmentos recibidos; {"event":"started","segment":0,"t":1.866,"withdrawal_checked":false}  {"summary":{"track_id":"fe84bef5bb6c17b8678b6f8a25bfd0ecf141a43650e0d95580bb4c07ee576d9a","op_id":"8fbd5971668b6f98","outcome":"finished","withdrawal_checked":false,"time_to_start":1.866,"stalls":0,"stall_seconds":0,"source_switches":20,"segments_by_store":{"store-1":14,"store-2":17},"segments_delivered":31,"segments_total":31}}
+[21:06:36] play 09db944cd1…: código 4 en 32.0 s: 12 segmentos recibidos; {"event":"started","segment":0,"t":1.894,"withdrawal_checked":false} {"event":"stall_start","segment":5,"t":13.875,"withdrawal_checked":null}  {"summary":{"track_id":"09db944cd1750b35552f696312d554ed563877173ea1d6bee8a909e7406f9098","op_id":"fd1e163213b5e6d0","outcome":"failed","withdrawal_checked":false,"time_to_start":1.894,"stalls":1,"stall_seconds":17.922,"source_switches":9,"segments_by_store":{"store-1":7,"store-2":5},"segments_delivered":6,"segments_total":31,"error":"Unavailable","message":"no replica of segment 6 answered for 30s: Unavailable: deadline passed reading f7ad16d19ba012beadef092dd0d5fa07e7ceb471e20cb4a4027ae7c1367a051b [op fd1e163213b5e6d0]"}}
+[21:06:37] heal
+[21:06:38] upload tras heal: código 0 en 0.5 s: {"track_id":"9e20a79a8f68de48761ffbf7b121c660b8652fe751585591f9c2c8f9e3f9712c"}
+[21:06:38] search tras heal: código 0 en 0.0 s: {"complete":true,"unreachable":[],"titles":["Tono 440","Tono 523","Tono 659","Tono 784"]}

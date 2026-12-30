@@ -1,0 +1,26 @@
+STORE    ADDRESS          STATE  INCARNATION  OBJECTS  TIME
+store-1  10.77.0.11:7400  up     1            0        5.2 ms
+store-2  10.77.0.12:7400  up     1            0        6.1 ms
+store-3  10.77.0.13:7400  up     1            0        3.7 ms
+store-4  10.77.0.14:7400  up     1            0        6.1 ms
+store-5  10.77.0.15:7400  up     1            0        4.6 ms
+[22:07:38] op_id de la subida: 1a27e284afa8eee9
+lápidas: respondieron 5 de 5 (store-1, store-2, store-3, store-4, store-5)
+objetos escritos: 14 (manifiesto incluido)
+  baa1f617d9…: store-1, store-2, store-5; los 3 primeros de su orden: store-1, store-2, store-5: ok
+  9e77cc133a…: store-1, store-3, store-4; los 3 primeros de su orden: store-1, store-3, store-4: ok
+  6e80c8ee6d…: store-1, store-2, store-5; los 3 primeros de su orden: store-1, store-2, store-5: ok
+  678051d74b…: store-1, store-2, store-3; los 3 primeros de su orden: store-1, store-2, store-3: ok
+  e955ffa5f1…: store-3, store-4, store-5; los 3 primeros de su orden: store-3, store-4, store-5: ok
+  f0cb37645c…: store-1, store-4, store-5; los 3 primeros de su orden: store-1, store-4, store-5: ok
+  f1d093b42c…: store-1, store-2, store-4; los 3 primeros de su orden: store-1, store-2, store-4: ok
+  f7bfe7114a…: store-1, store-3, store-5; los 3 primeros de su orden: store-1, store-3, store-5: ok
+  4f863b5fb0…: store-1, store-2, store-4; los 3 primeros de su orden: store-1, store-2, store-4: ok
+  3e9e88f605…: store-1, store-4, store-5; los 3 primeros de su orden: store-1, store-4, store-5: ok
+  3fac0c6c5a…: store-2, store-3, store-5; los 3 primeros de su orden: store-2, store-3, store-5: ok
+  197ffcfc14…: store-1, store-4, store-5; los 3 primeros de su orden: store-1, store-4, store-5: ok
+  17d509b1f7…: store-1, store-3, store-5; los 3 primeros de su orden: store-1, store-3, store-5: ok
+  49b38fc8a7… (manifiesto): store-3, store-4, store-5; los 3 primeros de su orden: store-3, store-4, store-5: ok
+el manifiesto empieza después de la última respuesta de las demás escrituras: True (1.4 ms después)
+intentos distintos de 1: []
+todo como se predijo
