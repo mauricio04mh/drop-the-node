@@ -105,11 +105,21 @@ func watch(t *testing.T, except ...string) (stop func() usage) {
 	}
 }
 
+// takeAway adds 20 ms to everything the nodes send, as if they were in another
+// city, until the test ends.
+func takeAway(t *testing.T, names []string) {
+	t.Helper()
+	t.Cleanup(func() { cluster(t, "heal") })
+	for _, name := range names {
+		cluster(t, "netem", name, "delay", "20ms")
+	}
+}
+
 // Many listen at once, all to the same track (L) or each to a different one
 // (D), while someone uploads and someone searches: nobody notices the others,
 // and no store carries much more than its part.
 func TestLoad(t *testing.T) {
-	disposable(t, nil)
+	_, names := disposable(t, nil)
 	uploader, searcher := newUser(t, "uploader", nil), newUser(t, "listener", nil)
 	const most = 32
 	tracks := make([]string, most) // the first one is the popular one
@@ -127,9 +137,14 @@ func TestLoad(t *testing.T) {
 		name     string
 		n        int
 		distinct bool
-	}{{"L1", 1, false}, {"L8", 8, false}, {"D8", 8, true}, {"L32", most, false}, {"D32", most, true}} {
+		far      bool // the nodes take 20 ms more to answer
+	}{{"L1", 1, false, false}, {"L8", 8, false, false}, {"D8", 8, true, false}, {"L32", most, false, false},
+		{"D32", most, true, false}, {"L32N", most, false, true}} {
 		n := c.n
 		t.Run(c.name, func(t *testing.T) {
+			if c.far {
+				takeAway(t, names)
+			}
 			listeners := make([]user, n)
 			for i := range listeners {
 				listeners[i] = newUser(t, "listener", nil)
@@ -207,7 +222,7 @@ func TestLoad(t *testing.T) {
 				a.mu.Unlock()
 			}
 			report(t, map[string]any{
-				"case": t.Name(), "listeners": n, "distinct_tracks": c.distinct,
+				"case": t.Name(), "listeners": n, "distinct_tracks": c.distinct, "far": c.far,
 				"reads_by_store": did.reads, "busiest_store": did.busiest(), "finished": finished, "stalls": stalls,
 				"start_ms_p50": quantile(starts, 0.5), "start_ms_max": quantile(starts, 1),
 				"reads": first, "extra_attempts": extra, "rejected": did.rejected, "peak_in_flight": did.peak,
@@ -246,7 +261,7 @@ func (r reading) amplification() float64 {
 // playback gives to one attempt.
 func hammer(t *testing.T, clients []user, parallel int, objectIDs []string, d time.Duration) reading {
 	t.Helper()
-	out := reading{errors: map[string]int{}, attempts: &attempts{suspects: map[string]int{}}}
+	out := reading{errors: map[string]int{}, attempts: &attempts{suspects: map[string]int{}, outcomes: map[string]int{}}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	started := time.Now()
@@ -285,6 +300,9 @@ func hammer(t *testing.T, clients []user, parallel int, objectIDs []string, d ti
 		for why, n := range a.suspects {
 			out.attempts.suspects[why] += n
 		}
+		for how, n := range a.outcomes {
+			out.attempts.outcomes[how] += n
+		}
 		a.mu.Unlock()
 	}
 	return out
@@ -316,14 +334,14 @@ func TestOverload(t *testing.T) {
 			held[name]++
 		}
 	}
-	victim := slices.MaxFunc(names, func(a, b string) int { return held[a] - held[b] })
+	victims := slices.SortedFunc(slices.Values(names), func(a, b string) int { return held[b] - held[a] })
 	const parallel, during = 8, 15 * time.Second
 	show := func(name string, clients int, r reading, more map[string]any) {
 		line := map[string]any{
 			"case": name, "clients": clients, "reads_in_flight": clients * parallel, "served": len(r.latencies),
 			"served_per_s": r.perSecond(), "errors": r.errors, "ms_p50": quantile(r.latencies, 0.5),
 			"ms_p95": quantile(r.latencies, 0.95), "ms_p99": quantile(r.latencies, 0.99),
-			"wrong": r.wrong, "amplification": r.amplification(), "extra_attempts": r.attempts.extra, "suspects": r.attempts.suspects,
+			"wrong": r.wrong, "amplification": r.amplification(), "extra_attempts": r.attempts.extra, "suspects": r.attempts.suspects, "outcomes": r.attempts.outcomes,
 			"rejections": len(r.attempts.rejections), "rejection_ms_p50": quantile(r.attempts.rejections, 0.5),
 			"rejection_ms_p95": quantile(r.attempts.rejections, 0.95), "rejection_ms_p99": quantile(r.attempts.rejections, 0.99),
 		}
@@ -337,13 +355,18 @@ func TestOverload(t *testing.T) {
 		name   string
 		n      int
 		budget string // DTN_RETRY_BUDGET, if not the default
-		kill   bool   // a node is off all along
-	}{{"S1", 1, "", false}, {"S8", 8, "", false}, {"S32", 32, "", false},
-		{"S8B", 8, "100", false}, {"S32B", 32, "100", false}, {"S32K", 32, "", true}} {
+		kill   int    // nodes that are off all along
+		far    bool   // the nodes take 20 ms more to answer
+	}{{"S1", 1, "", 0, false}, {"S8", 8, "", 0, false}, {"S32", 32, "", 0, false},
+		{"S8B", 8, "100", 0, false}, {"S32B", 32, "100", 0, false}, {"S32K", 32, "", 1, false}, {"S32KK", 32, "", 2, false},
+		{"S1N", 1, "", 0, true}, {"S32N", 32, "", 0, true}} {
 		n := c.n
 		t.Run(c.name, func(t *testing.T) {
 			if c.budget != "" {
 				t.Setenv("DTN_RETRY_BUDGET", c.budget)
+			}
+			if c.far {
+				takeAway(t, names)
 			}
 			clients := make([]user, n)
 			for i := range clients {
@@ -351,15 +374,12 @@ func TestOverload(t *testing.T) {
 			}
 			listener := newUser(t, "listener", nil)
 			after := newUser(t, "listener", nil)
-			var off []string
-			if c.kill {
-				off = []string{victim}
-				// Back in less than DTN_STORE_LOST_SECONDS: nothing to repair.
-			}
+			// Back in less than DTN_STORE_LOST_SECONDS: nothing to repair.
+			off := victims[:c.kill]
 			stop := watch(t, off...)
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 			defer cancel()
-			if c.kill {
+			for _, victim := range off {
 				cluster(t, "kill", victim)
 			}
 			var heard playback.Summary
@@ -371,14 +391,14 @@ func TestOverload(t *testing.T) {
 				}
 			})
 			r := hammer(t, clients, parallel, segments, during)
-			if c.kill {
+			for _, victim := range off {
 				cluster(t, "start", victim)
 			}
 			calm := hammer(t, []user{after}, parallel, segments, 5*time.Second)
 			wg.Wait()
 			did := stop()
 			show(t.Name(), n, r, map[string]any{
-				"rejected": did.rejected, "peak_in_flight": did.peak, "repair_copies": did.copied, "off": off,
+				"rejected": did.rejected, "peak_in_flight": did.peak, "repair_copies": did.copied, "off": off, "far": c.far,
 				"reads_by_store": did.reads, "busiest_store": did.busiest(),
 				"listener": heard.Outcome, "listener_stalls": heard.Stalls, "listener_start_s": heard.TimeToStart,
 			})
@@ -398,12 +418,12 @@ func TestOverload(t *testing.T) {
 			if r.wrong+calm.wrong != 0 {
 				t.Errorf("%d reads with the wrong bytes", r.wrong+calm.wrong)
 			}
-			if !c.kill && did.copied != 0 {
+			if c.kill == 0 && did.copied != 0 {
 				t.Errorf("%d copies: a busy store was given for lost", did.copied)
 			}
-			// What the budget promises: only a rejection, or a store that does
-			// not answer, adds attempts beyond it.
-			if limit := n*20 + len(r.latencies)/5 + len(r.attempts.rejections) + total(r.attempts.suspects); c.budget == "" && r.attempts.extra > limit {
+			// What the budget promises: only a store that rejects the request,
+			// does not have the object or does not answer adds attempts beyond it.
+			if limit := n*20 + len(r.latencies)/5 + len(r.attempts.rejections) + r.attempts.outcomes[string(dtnerr.ClassNotFound)] + total(r.attempts.suspects); c.budget == "" && r.attempts.extra > limit {
 				t.Errorf("%d attempts more than reads, and the budget allows %d", r.attempts.extra, limit)
 			}
 			if heard.Outcome != "finished" || heard.Stalls != 0 {

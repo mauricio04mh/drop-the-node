@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -48,7 +50,14 @@ func TestConflictingOperations(t *testing.T) {
 		})
 	}
 
-	const rounds = 12
+	rounds := 12
+	if v := os.Getenv("DTN_CONFLICT_ROUNDS"); v != "" {
+		if n, err := strconv.Atoi(v); err != nil || n < 3 {
+			t.Fatalf("DTN_CONFLICT_ROUNDS=%s is not 3 rounds or more", v)
+		} else {
+			rounds = n
+		}
+	}
 	outcomes := map[string]int{}
 	var slowest time.Duration // for a tombstone to be in the five stores
 	for round := range rounds {
