@@ -169,6 +169,35 @@ func TestAStoreThatReturnsGetsWhatItMissed(t *testing.T) {
 	f.eventually("the tombstone in the store that was down", func() bool { return len(f.Holders(id)) == 5 })
 }
 
+// The store is back before anyone misses it, and counts its starts from 1
+// again. The next periodic round is far away: only noticing it helps. If a
+// probe does fall while it is down, it is noticed as one that came back.
+func TestADiskLostBetweenTwoProbesIsNoticed(t *testing.T) {
+	t.Parallel()
+	cfg := quick()
+	cfg.Interval = time.Hour
+	cfg.Timeout = 10 * time.Second // a busy machine must not look like a silent store
+	f := setup(t, cfg)
+	id := f.put([]byte("audio"), f.home(ids.Of([]byte("audio")))...)
+	lost, r := f.home(id)[1], f.repairer(f.home(id)[0])
+	r.Probe(t.Context())
+	select {
+	case why := <-r.trigger:
+		t.Fatalf("a round for nothing: %s", why)
+	default:
+	}
+	f.LoseDisk(lost)
+	f.eventually("a round because the store restarted", func() bool {
+		r.Probe(t.Context())
+		select {
+		case why := <-r.trigger:
+			return why == "store restarted" || why == "store back"
+		default:
+			return false
+		}
+	})
+}
+
 func TestEachObjectIsCopiedByOneStore(t *testing.T) {
 	t.Parallel()
 	f := setup(t, quick())

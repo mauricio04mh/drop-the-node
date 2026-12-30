@@ -107,6 +107,14 @@ func (c *Cluster) Stop(names ...string) {
 	}
 }
 
+// LoseDisk restarts a store with an empty disk, on the same address.
+func (c *Cluster) LoseDisk(name string) {
+	c.t.Helper()
+	c.Stop(name)
+	c.nodes[name].dir = c.t.TempDir()
+	c.Start(name)
+}
+
 // Freeze makes a store accept requests and never answer, like a process
 // stopped with SIGSTOP or a node behind a partition.
 func (c *Cluster) Freeze(name string) { c.Delay(name, time.Hour) }

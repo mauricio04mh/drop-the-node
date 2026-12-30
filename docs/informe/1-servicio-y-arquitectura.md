@@ -247,7 +247,7 @@ Cada perfil sigue el mismo orden: responsabilidad, dónde corre, entradas y sali
 | **Responsabilidad** | Devolver cada objeto a N réplicas, llevar cada lápida a todos los almacenes, borrar las copias propias que nadie usa y recortar las copias de más. |
 | **Dónde corre** | Dentro de cada uno de los cinco procesos `dtn-store`, como trabajo de fondo. |
 | **Entradas y salidas** | Entran las respuestas a `ping` (sondeos cada `DTN_PROBE_INTERVAL_SECONDS`) y a `survey` (inventario, manifiestos y lápidas de cada almacén). Salen `put` hacia otros almacenes y borrados de sus propias copias. |
-| **Estado propio** | En memoria, por cada otro almacén: su última encarnación, desde cuándo calla, si está perdido y su último inventario. Nada en disco. |
+| **Estado propio** | En memoria, por cada otro almacén: el identificador de su último arranque, desde cuándo calla, si está perdido y su último inventario. Nada en disco. |
 | **Depende de** | Su almacén local y las conexiones con los otros cuatro. |
 | **Protocolo** | Cliente gRPC con certificado `store`, con prioridad de fondo. |
 

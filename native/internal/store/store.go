@@ -20,6 +20,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -77,6 +78,7 @@ type entry struct {
 type Store struct {
 	cfg         Config
 	incarnation uint64
+	startID     string
 	started     time.Time
 	log         *slog.Logger
 	lockFile    *os.File
@@ -119,6 +121,7 @@ func Open(cfg Config) (*Store, error) {
 		tombstonesKey: map[string]map[string]struct{}{},
 		calls:         map[string]*CallStats{},
 		started:       time.Now(),
+		startID:       rand.Text(),
 	}
 	for _, d := range []string{s.objectsDir, s.quarantineDir, s.tmpDir} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
@@ -157,8 +160,12 @@ func (s *Store) Close() error { return s.lockFile.Close() }
 // Name is the store's logical name.
 func (s *Store) Name() string { return s.cfg.Name }
 
-// Incarnation counts the starts of this store directory.
+// Incarnation counts the starts of this store directory. An empty disk counts
+// again from 1: only StartID tells two starts apart for sure.
 func (s *Store) Incarnation() uint64 { return s.incarnation }
+
+// StartID is drawn at random at every start, so it does not depend on the disk.
+func (s *Store) StartID() string { return s.startID }
 
 func (s *Store) lock() error {
 	f, err := os.OpenFile(filepath.Join(s.cfg.Dir, "LOCK"), os.O_CREATE|os.O_RDWR, 0o644)
@@ -693,6 +700,7 @@ type PingInfo struct {
 	Objects     int
 	NumStores   int
 	Replicas    int
+	StartID     string
 }
 
 // Ping reports the store's identity and parameters.
@@ -701,7 +709,7 @@ func (s *Store) Ping(ctx context.Context, opID string) (PingInfo, error) {
 	// A ping is cheap and tells the caller whether the store is alive, so it
 	// is never refused for saturation: a busy store is not a dead one.
 	s.mu.Lock()
-	info = PingInfo{s.cfg.Name, s.incarnation, len(s.entries), s.cfg.NumStores, s.cfg.Replicas}
+	info = PingInfo{s.cfg.Name, s.incarnation, len(s.entries), s.cfg.NumStores, s.cfg.Replicas, s.startID}
 	s.mu.Unlock()
 	return info, ctx.Err()
 }

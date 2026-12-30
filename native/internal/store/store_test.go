@@ -409,13 +409,26 @@ func TestPingReportsNameIncarnationObjectsAndParams(t *testing.T) {
 	s, dir, clock := newStore(t)
 	put(t, s, []byte("audio"))
 	info, _ := s.Ping(ctx, "op")
-	if info != (PingInfo{"store-1", 1, 1, 5, 3}) {
+	if info.StartID == "" || info != (PingInfo{"store-1", 1, 1, 5, 3, info.StartID}) {
 		t.Fatalf("got %+v", info)
 	}
 	s.Close()
 	s = open(t, dir, clock)
 	if info, _ := s.Ping(ctx, "op"); info.Incarnation != 2 {
 		t.Fatalf("incarnation after restart: %d, want 2", info.Incarnation)
+	}
+}
+
+func TestAnEmptiedDiskRepeatsTheIncarnationButNotTheStart(t *testing.T) {
+	s, dir, clock := newStore(t)
+	before, _ := s.Ping(ctx, "op")
+	s.Close()
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := open(t, dir, clock).Ping(ctx, "op")
+	if after.Incarnation != before.Incarnation || after.StartID == before.StartID {
+		t.Fatalf("before %+v, after %+v", before, after)
 	}
 }
 

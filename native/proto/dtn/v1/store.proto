@@ -72,6 +72,7 @@ message PingResponse {
   int32 num_stores = 4;
   int32 replicas = 5;
   int32 protocol = 6;
+  string start_id = 7; // random, another one at every start
 }
 
 message StatsRequest {}

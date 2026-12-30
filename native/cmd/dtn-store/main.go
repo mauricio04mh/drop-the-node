@@ -89,9 +89,9 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 	}
 	defer st.Close()
 	log = log.With("node", cfg.Name, "incarnation", st.Incarnation())
-	log.Info("starting", "address", address, "pid", os.Getpid(), "certificate_expires", creds.Expires, "config", cfg.Values())
+	log.Info("starting", "address", address, "pid", os.Getpid(), "start_id", st.StartID(), "certificate_expires", creds.Expires, "config", cfg.Values())
 
-	if err := checkOthers(ctx, m, cfg.Name, params, creds, st.Incarnation(), log); err != nil {
+	if err := checkOthers(ctx, m, cfg.Name, params, creds, st.StartID(), log); err != nil {
 		return err
 	}
 	repairer, err := repair.New(st, m, params, creds, repair.Config{
@@ -132,10 +132,10 @@ func run(ctx context.Context, lookup config.Lookup, out io.Writer) error {
 // If one disagrees this store does not start: with another S or N it would
 // place objects elsewhere. A store that does not answer cannot be compared;
 // it will do the same check when it starts.
-func checkOthers(ctx context.Context, m members.Members, self string, params rpc.Params, creds *identity.Credentials, incarnation uint64, log *slog.Logger) error {
+func checkOthers(ctx context.Context, m members.Members, self string, params rpc.Params, creds *identity.Credentials, startID string, log *slog.Logger) error {
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
-	call := rpc.Call{OpID: fmt.Sprintf("start-%s-%d", self, incarnation), Attempt: 1, Priority: store.Background}
+	call := rpc.Call{OpID: fmt.Sprintf("start-%s-%s", self, startID), Attempt: 1, Priority: store.Background}
 	errs := make([]error, len(m.Stores))
 	var wg sync.WaitGroup
 	for i, other := range m.Stores {
@@ -160,7 +160,7 @@ func checkOthers(ctx context.Context, m members.Members, self string, params rpc
 			case err != nil:
 				log.Info("peer did not answer", "peer", other.Name, "error", err.Error())
 			default:
-				log.Info("peer matches", "peer", other.Name, "peer_incarnation", info.Incarnation)
+				log.Info("peer matches", "peer", other.Name, "peer_incarnation", info.Incarnation, "peer_start_id", info.StartID)
 			}
 		})
 	}

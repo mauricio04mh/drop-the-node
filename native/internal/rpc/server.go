@@ -226,7 +226,7 @@ func (s *server) Ping(ctx context.Context, _ *dtnv1.PingRequest) (*dtnv1.PingRes
 	}
 	return &dtnv1.PingResponse{
 		Store: info.Store, Incarnation: info.Incarnation, Objects: int64(info.Objects),
-		NumStores: int32(info.NumStores), Replicas: int32(info.Replicas), Protocol: Protocol,
+		NumStores: int32(info.NumStores), Replicas: int32(info.Replicas), Protocol: Protocol, StartId: info.StartID,
 	}, nil
 }
 
