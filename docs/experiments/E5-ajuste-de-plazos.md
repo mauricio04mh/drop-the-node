@@ -15,6 +15,8 @@ Cinco nodos (S = 5, N = 3) con `cluster.sh`. El retraso se añade a todo lo que 
 | `DTN_MIN_WRITE_MBPS` | 2,5; 5; 10; 20; 40 | Escrituras de 32 KiB, 1, 10 y 50 MiB en un almacén, de una en una; y 64 escrituras de 32 KiB a la vez, como 8 subidas | Cuánto tarda cada una. Con esa distribución se calcula cuántas superarían el plazo con cada valor |
 | `DTN_STORE_LOST_SECONDS` | 15, 30, 60, 120 | Un almacén se reinicia, se apaga 10 s, se apaga 40 s o no vuelve | Bytes copiados y tiempo hasta volver a tener 3 copias de todo |
 
+La reparación con cada `DTN_MIN_WRITE_MBPS` y los casos de `DTN_STORE_LOST_SECONDS` sin retraso se repitieron en una **segunda máquina**, de 12 CPU, para que todas las ejecuciones tuvieran que copiar lo mismo.
+
 ## Predicción
 
 | Medida | Predicción | Por qué |
@@ -31,6 +33,8 @@ Cinco nodos (S = 5, N = 3) con `cluster.sh`. El retraso se añade a todo lo que 
 | Almacén perdido: tiempo hasta 3 copias | El plazo, más entre 5 y 40 s | Un sondeo de 5 s y como mucho una ronda de 30 s |
 | Velocidad de la reparación | Por encima de 20 MB/s sin retraso y menor con 80 ms | Copia de dos en dos y con comprobación del hash |
 
+La repetición en la segunda máquina no tiene predicción escrita: se hizo para aclarar una duda de la primera, si con 5 MB/s fallaba por el plazo o por tener más que copiar.
+
 ## Configuración
 
 Los demás parámetros, con el valor por defecto que tenían (`DTN_MIN_WRITE_MBPS=10`).
@@ -39,6 +43,8 @@ Los demás parámetros, con el valor por defecto que tenían (`DTN_MIN_WRITE_MBP
 - **Entre dos nodos el retraso es doble**, porque lo sufren los dos sentidos: 40 y 160 ms por ida y vuelta. Entre un cliente y un nodo es de 20 y 80 ms.
 - **El almacén lento** se vuelve lento después de que los clientes se conecten. Si ya lo era, el cliente lo descarta al conectarse y no hay nada que medir.
 - **TCP.** Todas las medidas usan el control de congestión `cubic`, salvo las de `DTN_STORE_LOST_SECONDS` sin retraso, que usaron `bbr`. Sin retraso no cambia la conclusión, porque el tiempo de copia es de 1–2 s frente a un plazo de 15 a 120.
+- **La segunda máquina** usa el `netem` del núcleo y `cubic` en todas las medidas. El sistema llevaba dos correcciones posteriores, en la reparación y en cómo se nota que un almacén se reinició.
+- **La misma carga.** En la segunda máquina, el almacén que se pierde siempre guarda tres de los cuatro originales de 26 MB: la prueba genera canciones hasta que la colocación lo cumple. Los cuatro valores se turnan, en tres vueltas.
 - **Tres medidas no tienen predicción previa**, porque se añadieron después: las escrituras grandes a la vez, la reparación de originales de 26 MB según `DTN_MIN_WRITE_MBPS`, y la espera de una subida cuando un almacén se cuelga a mitad de una escritura.
 
 Para repetirlo, desde `native/`:
@@ -47,17 +53,21 @@ Para repetirlo, desde `native/`:
 make tune
 ```
 
-`DTN_RESULTS=archivo` guarda los números. Tarda unas dos horas.
+`DTN_RESULTS=archivo` guarda los números. Tarda unas dos horas y media. Termina con fallos aunque todo vaya bien: con 10 MB/s y 80 ms no se recuperan las 3 copias, y la prueba lo señala. Solo la comparación con la misma carga, unos 28 minutos:
+
+```bash
+DTN_E2E=1 DTN_TUNE=1 go test -count=1 -v -timeout 60m -run TestTuneRepairWithTheSameLoad ./tests
+```
 
 ## Evidencia recogida
 
-En `E5-resultados/results.jsonl`, una línea JSON por medida; `environment.json` describe la máquina.
+En `E5-resultados/results.jsonl`, una línea JSON por medida; `environment.json` describe la máquina. Lo de la segunda, con los mismos nombres, en `E5-resultados-segunda-maquina/`.
 
 ## Resultado observado
 
 ### `DTN_MIN_WRITE_MBPS`
 
-**¿Recupera la reparación las 3 copias?** Se pierde un almacén, y entre lo que hay que copiar están los originales de 26 MB. Tiempo hasta recuperarlas, con `DTN_STORE_LOST_SECONDS=15`; «no» significa que a los 105 s seguían faltando.
+**¿Recupera la reparación las 3 copias?** En la primera máquina, se pierde un almacén, y entre lo que hay que copiar están los originales de 26 MB. Tiempo hasta recuperarlas, con `DTN_STORE_LOST_SECONDS=15`; «no» significa que a los 105 s seguían faltando.
 
 | Retraso | 10 MB/s | 5 MB/s | 2,5 MB/s | 1 MB/s |
 |---|---|---|---|---|
@@ -73,7 +83,19 @@ Con 10 MB/s, el plazo para copiar 26 MB es de 4,6 s. Con 160 ms de ida y vuelta 
 | Se recuperaron, con sus originales grandes | ninguna | 1 | 3, 3 y 3 | 2, 3 y 2 |
 | No se recuperaron | las tres | dos, con 4 y 4 | ninguna | ninguna |
 
-Lo que se puede afirmar es que con 10 no se recupera y que con 2,5 se recuperan tres originales. La diferencia entre 5 y 2,5 no es concluyente: las dos que fallaron con 5 tenían un original más. Falta repetirlo con la misma carga en todas.
+Con 10 no se recupera y con 2,5 sí. Entre 5 y 2,5 esta tabla no decide, porque las dos que fallaron con 5 tenían un original más.
+
+**Con la misma carga en todas**, en la segunda máquina, con 80 ms y siempre tres originales (unos 92 MB). Tres ejecuciones de cada valor:
+
+| | 10 MB/s | 5 MB/s | 2,5 MB/s | 1 MB/s |
+|---|---|---|---|---|
+| Tiempo hasta 3 copias | **no, no, no** | 79 s, 90 s, 81 s | 50 s, 81 s, 44 s | 81 s, 83 s, 78 s |
+| Copias que fallaron y hubo que repetir | 62, 26, 67 | 57, 51, 24 | 0, 4, 0 | 7, 7, 4 |
+
+- **Con 10 tampoco se recupera aquí**: a los 105 s, de los tres originales no había llegado ninguno en dos ejecuciones, y uno en la otra.
+- **Con 5 sí se recupera**, pero fallan entre 24 y 57 copias en el primer intento, y las completa una ronda posterior.
+- **Con 2,5 casi no falla ninguna**, y dos de las tres ejecuciones terminaron en la primera ronda.
+- **Con 1 no va mejor que con 2,5.** Las pocas copias que fallan obligan a esperar otra ronda. No se investigó por qué fallan.
 
 **Escrituras de un cliente que superan el plazo**, con el plazo mínimo por defecto, de 200 ms y todos los almacenes sanos:
 
@@ -100,7 +122,7 @@ Las 12 subidas terminaron bien. La espera tiene un techo de unos 13 s: es lo que
 
 ### `DTN_STORE_LOST_SECONDS`
 
-Sin retraso de red. El almacén guarda unos 360 de los 613 objetos.
+Sin retraso de red. El almacén guarda unos 360 de los 613 objetos. En la primera máquina:
 
 | Valor | Se reinicia el proceso | Apagado 10 s | Apagado 40 s | No vuelve: tiempo hasta 3 copias |
 |---|---|---|---|---|
@@ -109,9 +131,18 @@ Sin retraso de red. El almacén guarda unos 360 de los 613 objetos.
 | 60 s (por defecto) | nada | nada | nada | 71 s |
 | 120 s | nada | nada | nada | 128 s |
 
-Un proceso que muere vuelve en 0,6–0,9 s. Recuperar las 3 copias cuesta el plazo más 8–12 s.
+Un proceso que muere vuelve en 0,6–0,9 s (0,5 en la segunda máquina). Recuperar las 3 copias cuesta el plazo más 8–12 s.
 
-Los MB copiados no dependen del plazo, sino de lo que guardaba el almacén: unos 12 MB de segmentos y manifiestos, más 26 por cada original grande que le tocó. Los 92 MB son tres originales y los 39, uno. Lo que cuenta de esas dos celdas es que se copió sin necesidad, no cuánto.
+En la segunda, con tres originales grandes en todos los casos:
+
+| Valor | Se reinicia el proceso | Apagado 10 s | Apagado 40 s | No vuelve: tiempo hasta 3 copias |
+|---|---|---|---|---|
+| 15 s | nada que copiar | nada | **copia de más: 92 MB** | 25 s |
+| 30 s | nada | nada | **copia de más: 91 MB** | 41 s |
+| 60 s (por defecto) | nada | nada | nada | 71 s |
+| 120 s | nada | nada | nada | 131 s |
+
+Los MB copiados no dependen del plazo, sino de lo que guardaba el almacén: unos 12 MB de segmentos y manifiestos, más 26 por cada original grande que le tocó. Por eso en la primera máquina salen 92 y 39 MB, tres originales y uno, y en la segunda lo mismo con los dos plazos.
 
 ### `DTN_HEDGE_MIN_MS`
 
@@ -161,7 +192,7 @@ En sobrecarga fallaron 37 lecturas en total, todas con `Unavailable` y repartida
 
 ## Conclusión
 
-- **`DTN_MIN_WRITE_MBPS` baja de 10 a 2,5.** Con 10 y nodos lejanos (80 ms), un original grande no volvió a tener 3 copias en ninguna de las 3 ejecuciones. Con 5, en 1 de 3. Con 2,5 y con 1, en las 3, y también en la única que se hizo con 20 ms. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s. Se elige 2,5 y no 1 porque recupera las copias sin esperar de más a un almacén que solo va lento.
+- **`DTN_MIN_WRITE_MBPS` baja de 10 a 2,5.** Con 10 y nodos lejanos (80 ms), un original grande no volvió a tener 3 copias en ninguna de las 3 ejecuciones. Al repetirlo con la misma carga en la segunda máquina, tampoco. Con 5 se recuperaron las 3 copias, pero tras fallar decenas de ellas y siempre con una ronda más. Con 2,5 se recuperaron en las 6 ejecuciones de las dos máquinas, con 7 copias fallidas como mucho en las 5 en que se contaron. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s. Se elige 2,5 y no 1 porque con 1 no se gana nada en la recuperación y se espera más a un almacén que solo va lento.
 - **`DTN_STORE_LOST_SECONDS`: 60 está justificado.** Con 15 o 30, un almacén apagado 40 s hace copiar en vano todo lo que guarda. Con 120 no se evita nada más en estas pruebas, y los objetos pasan el doble de tiempo con una copia menos.
 - **`DTN_HEDGE_MIN_MS`: 20 está justificado.** Por debajo se duplica sin ganar latencia. Por encima, un almacén que se vuelve lento se nota el doble o más. Con retraso de red no influye.
 - **`DTN_RETRY_BUDGET`: 0,2 está justificado.** Con 0,1 o menos, un almacén lento duplica el p99. Con 0,5 mejora 30 ms en un caso, que no se notan con 16 s de búfer.
@@ -169,9 +200,9 @@ En sobrecarga fallaron 37 lecturas en total, todas con `Unavailable` y repartida
 
 ## Incertidumbre restante
 
-- **Una sola máquina de 2 CPU**, con nodos y clientes juntos. Las medidas con muchos clientes a la vez dependen de ella.
-- **Pocas repeticiones**: una de cada caso de `DTN_STORE_LOST_SECONDS` y tres de la reparación con 80 ms. Los tiempos de recuperación con 80 ms varían del simple al doble, según quepa todo en una ronda de reparación o haga falta otra; no se investigó por qué fallan algunas copias en la primera.
-- **Carga distinta entre valores.** El número de originales grandes que hay que reponer cambia de una ejecución a otra, y con él la dificultad.
+- **Nodos y clientes en la misma máquina.** Las medidas con muchos clientes a la vez solo se hicieron en la de 2 CPU y dependen de ella.
+- **Pocas repeticiones**: una de cada caso de `DTN_STORE_LOST_SECONDS` y tres de la reparación con 80 ms, en cada máquina. Los tiempos de recuperación con 80 ms varían del simple al doble, según quepa todo en una ronda de reparación o haga falta otra; no se investigó por qué fallan algunas copias en la primera.
+- **Entre las dos máquinas cambian varias cosas a la vez**: la CPU, la forma de añadir el retraso y las dos correcciones del sistema. Se comparan los valores dentro de cada máquina, no una máquina con la otra.
 - **Retraso constante y sin pérdidas.** Una red real varía y pierde paquetes, y eso haría más lentas las escrituras grandes.
 - **El original más grande probado en la reparación fue de 26 MB**; se admiten hasta 200 MB.
 - **Cuánto tarda en volver una máquina real** que se reinicia no se midió: se supone que menos de un minuto.

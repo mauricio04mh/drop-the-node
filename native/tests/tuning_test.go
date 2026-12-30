@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"fmt"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -341,11 +342,24 @@ func TestTuneStoreLost(t *testing.T) {
 	}
 }
 
+// The same repair with every DTN_MIN_WRITE_MBPS: the store that goes always
+// holds three originals of 26 MB, so all of them have as much to copy. The
+// values take turns.
+func TestTuneRepairWithTheSameLoad(t *testing.T) {
+	for round := range 3 {
+		for _, rate := range []string{"10", "5", "2.5", "1"} {
+			t.Run(fmt.Sprintf("%sMBps/%d", rate, round+1), func(t *testing.T) {
+				outage(t, 15, time.Hour, time.Hour, 80*time.Millisecond, rate)
+			})
+		}
+	}
+}
+
 func outage(t *testing.T, lost int, away, never, delay time.Duration, minWrite string) {
 	conns, names := tuning(t, map[string]string{"DTN_STORE_LOST_SECONDS": fmt.Sprint(lost), "DTN_MIN_WRITE_MBPS": minWrite})
 	uploader := newUser(t, "uploader", nil)
-	for i := range 4 { // originals of about 26 MB each
-		if _, err := uploader.Upload(t.Context(), tone(t, t.TempDir(), 300), metadata(fmt.Sprintf("outage %d", i))); err != nil {
+	for i := range 4 { // originals of about 26 MB each: three in the store that will go
+		if _, err := uploader.Upload(t.Context(), songIn(t, names, names[0], i < 3), metadata(fmt.Sprintf("outage %d", i))); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -420,6 +434,21 @@ func outage(t *testing.T, lost int, away, never, delay time.Duration, minWrite s
 	})
 	if recovered < 0 {
 		t.Errorf("not everything has %d copies after %v", replicas, limit)
+	}
+}
+
+// songIn makes songs until the original of one belongs, or not, in a store.
+func songIn(t *testing.T, names []string, name string, belongs bool) string {
+	for {
+		song := tone(t, t.TempDir(), 300)
+		data, err := os.ReadFile(song)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if slices.Contains(placement.Order(ids.Of(data), names)[:replicas], name) == belongs {
+			return song
+		}
+		os.Remove(song)
 	}
 }
 
