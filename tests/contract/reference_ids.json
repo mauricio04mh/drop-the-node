@@ -1,0 +1,12 @@
+{
+  "upload": {
+    "frequency": 523.25,
+    "seconds": 8,
+    "title": "Referencia del contrato",
+    "artist": "drop-the-node",
+    "license": "CC0-1.0"
+  },
+  "ids": {
+    "ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023 the FFmpeg developers": "8bd10befb6bd9f77b3f8b20bd697e9fd064e93dc251b81982a07976e53a8586b"
+  }
+}
