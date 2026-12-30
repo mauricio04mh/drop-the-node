@@ -62,7 +62,7 @@ type Repairer struct {
 // peer is what this store remembers of another one.
 type peer struct {
 	conn        *rpc.Conn
-	incarnation uint64
+	startID     string          // of its last answer; empty if it never gave one
 	silentSince time.Time       // of the first unanswered probe; zero if it answers
 	lost        bool            // silent for StoreLost
 	inventory   map[string]bool // the last one it gave; nil if it never did
@@ -171,11 +171,12 @@ func (r *Repairer) probed(name string, info store.PingInfo, err error) {
 	switch {
 	case !p.silentSince.IsZero():
 		r.notice("store back", name, "peer_incarnation", info.Incarnation, "silent_s", time.Since(p.silentSince).Seconds())
-	case p.incarnation != 0 && p.incarnation != info.Incarnation:
-		// It went and came back between two probes: it may have missed writes.
+	case p.startID != "" && p.startID != info.StartID:
+		// It went and came back between two probes: it may have missed writes,
+		// or lost its disk, and then its incarnation can be the same as before.
 		r.notice("store restarted", name, "peer_incarnation", info.Incarnation)
 	}
-	p.incarnation, p.silentSince, p.lost = info.Incarnation, time.Time{}, false
+	p.startID, p.silentSince, p.lost = info.StartID, time.Time{}, false
 }
 
 func (r *Repairer) notice(event, name string, attrs ...any) {

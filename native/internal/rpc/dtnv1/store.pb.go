@@ -409,6 +409,7 @@ type PingResponse struct {
 	NumStores     int32                  `protobuf:"varint,4,opt,name=num_stores,json=numStores,proto3" json:"num_stores,omitempty"`
 	Replicas      int32                  `protobuf:"varint,5,opt,name=replicas,proto3" json:"replicas,omitempty"`
 	Protocol      int32                  `protobuf:"varint,6,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	StartId       string                 `protobuf:"bytes,7,opt,name=start_id,json=startId,proto3" json:"start_id,omitempty"` // random, another one at every start
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -483,6 +484,13 @@ func (x *PingResponse) GetProtocol() int32 {
 		return x.Protocol
 	}
 	return 0
+}
+
+func (x *PingResponse) GetStartId() string {
+	if x != nil {
+		return x.StartId
+	}
+	return ""
 }
 
 type StatsRequest struct {
@@ -1283,7 +1291,7 @@ const file_dtn_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"tombstones\x18\x01 \x03(\fR\n" +
 	"tombstones\"\r\n" +
-	"\vPingRequest\"\xb7\x01\n" +
+	"\vPingRequest\"\xd2\x01\n" +
 	"\fPingResponse\x12\x14\n" +
 	"\x05store\x18\x01 \x01(\tR\x05store\x12 \n" +
 	"\vincarnation\x18\x02 \x01(\x04R\vincarnation\x12\x18\n" +
@@ -1291,7 +1299,8 @@ const file_dtn_v1_store_proto_rawDesc = "" +
 	"\n" +
 	"num_stores\x18\x04 \x01(\x05R\tnumStores\x12\x1a\n" +
 	"\breplicas\x18\x05 \x01(\x05R\breplicas\x12\x1a\n" +
-	"\bprotocol\x18\x06 \x01(\x05R\bprotocol\"\x0e\n" +
+	"\bprotocol\x18\x06 \x01(\x05R\bprotocol\x12\x19\n" +
+	"\bstart_id\x18\a \x01(\tR\astartId\"\x0e\n" +
 	"\fStatsRequest\"\xea\x03\n" +
 	"\rStatsResponse\x12\x14\n" +
 	"\x05store\x18\x01 \x01(\tR\x05store\x12 \n" +

@@ -191,7 +191,7 @@ func (c *Conn) ping(ctx context.Context, call Call) (store.PingInfo, int, error)
 	}
 	return store.PingInfo{
 		Store: r.Store, Incarnation: r.Incarnation, Objects: int(r.Objects),
-		NumStores: int(r.NumStores), Replicas: int(r.Replicas),
+		NumStores: int(r.NumStores), Replicas: int(r.Replicas), StartID: r.StartId,
 	}, int(r.Protocol), nil
 }
 

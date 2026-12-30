@@ -166,7 +166,7 @@ func TestEveryOperationKeepsItsAnswer(t *testing.T) {
 		t.Fatalf("inventory: %v, %v", kinds, err)
 	}
 	info, err := c.Handshake(ctx, call("op"))
-	if err != nil || info.Store != "store-1" || info.Incarnation != 1 || info.Objects != 5 {
+	if err != nil || info.Store != "store-1" || info.Incarnation != 1 || info.StartID == "" || info.Objects != 5 {
 		t.Fatalf("handshake: %+v, %v", info, err)
 	}
 }
