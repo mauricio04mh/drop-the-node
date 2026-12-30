@@ -13,13 +13,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mauricio04mh/drop-the-node/native/internal/dtnerr"
@@ -132,7 +135,7 @@ func (t Tools) Check(ctx context.Context, path string, limits Limits) (time.Dura
 // Encode re-encodes path. Only the audio is kept: cover art, other streams,
 // metadata and chapters are dropped, and ffmpeg writes no version strings, so
 // the result depends only on the audio and the settings. Invalid if ffmpeg
-// cannot decode the file.
+// cannot decode the file, or if a segment it wrote does not decode.
 func (t Tools) Encode(ctx context.Context, path string, s Settings) (Encoded, error) {
 	path, err := filepath.Abs(path)
 	if err != nil {
@@ -179,7 +182,104 @@ func (t Tools) Encode(ctx context.Context, path string, s Settings) (Encoded, er
 		}
 		out.Segments = append(out.Segments, Segment{Data: data, DurationMS: e.ms})
 	}
+	if err := t.checkSegments(ctx, out); err != nil {
+		return Encoded{}, err
+	}
 	return out, nil
+}
+
+// What the segments decode to, 16-bit stereo at 48 kHz, and how far the length
+// may be from the one in the playlist: one Opus packet. Good audio is up to
+// 14 ms away, because the decoder drops the first 6.5 ms and the last packet
+// may be padded. Losing a packet goes over the limit.
+const (
+	bytesPerMS  = 48 * 2 * 2
+	toleranceMS = 20
+)
+
+// checkSegments decodes every segment before anything is stored. Hashes only
+// tell that the bytes did not change, not that they are audio: a bad segment
+// would be stored with all its replicas and found when played.
+//
+// Starting ffmpeg costs more than decoding a segment, so there is one per CPU,
+// each with a block of consecutive segments. Only a block that fails is
+// decoded again, one segment at a time, to tell which one is bad.
+func (t Tools) checkSegments(ctx context.Context, e Encoded) error {
+	cpus := runtime.NumCPU()
+	size := (len(e.Segments) + cpus - 1) / cpus
+	errs := make([]error, cpus)
+	var wg sync.WaitGroup
+	for i := range errs {
+		from, to := min(i*size, len(e.Segments)), min((i+1)*size, len(e.Segments))
+		if from < to {
+			wg.Go(func() { errs[i] = t.checkBlock(ctx, e, from, to) })
+		}
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkBlock checks the segments from..to-1. Invalid, with the first one that
+// fails, or with the block if they only fail together.
+func (t Tools) checkBlock(ctx context.Context, e Encoded, from, to int) error {
+	reason, err := t.decodes(ctx, e.Init, e.Segments[from:to])
+	if err != nil || reason == "" {
+		return err
+	}
+	for i := from; i < to; i++ {
+		alone, err := t.decodes(ctx, e.Init, e.Segments[i:i+1])
+		if err != nil {
+			return err
+		}
+		if alone != "" {
+			return dtnerr.Invalid("segment %d of the re-encoded audio is damaged: %s", i, alone)
+		}
+	}
+	return dtnerr.Invalid("segments %d to %d of the re-encoded audio do not decode together: %s", from, to-1, reason)
+}
+
+// decodes gives ffmpeg the initial segment and then the others, as playback
+// does. It returns what is wrong with them, empty if nothing; the error is for
+// an ffmpeg that could not run or did not finish.
+func (t Tools) decodes(ctx context.Context, init []byte, segments []Segment) (string, error) {
+	input := []io.Reader{bytes.NewReader(init)}
+	var want int64
+	for _, s := range segments {
+		input = append(input, bytes.NewReader(s.Data))
+		want += s.DurationMS
+	}
+	cmd := command(ctx, "", t.FFmpeg, "-hide_banner", "-loglevel", "error", "-xerror",
+		"-f", "mp4", "-i", "pipe:0", "-f", "s16le", "-ac", "2", "-ar", "48000", "pipe:1")
+	var pcm counter
+	var stderr bytes.Buffer
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = io.MultiReader(input...), &pcm, &stderr
+	err := cmd.Run()
+	if f := failure(ctx, err, "ffmpeg", "checking the segments"); f != nil {
+		return "", f
+	}
+	if err != nil {
+		msg := strings.ToValidUTF8(strings.TrimSpace(stderr.String()), "?")
+		return "ffmpeg: " + msg[max(0, len(msg)-300):], nil
+	}
+	// ffmpeg may skip what it does not understand and still succeed, so the
+	// length of the audio counts too.
+	if ms := int64(pcm) / bytesPerMS; ms < want-toleranceMS || ms > want+toleranceMS {
+		return "decodes to " + strconv.FormatInt(ms, 10) + " ms instead of " + strconv.FormatInt(want, 10), nil
+	}
+	return "", nil
+}
+
+// counter is a writer that only counts the bytes.
+type counter int64
+
+func (c *counter) Write(p []byte) (int, error) {
+	*c += counter(len(p))
+	return len(p), nil
 }
 
 type entry struct {

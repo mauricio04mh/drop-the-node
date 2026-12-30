@@ -562,7 +562,7 @@ Con fragmentos cortos, la reproducción empieza antes y un cambio de fuente repi
 
 1. Al subir, `ffmpeg` recodifica la pista y produce un **segmento inicial** (unos 730 bytes, con la descripción del códec) y los **segmentos de audio**. Cualquier segmento de audio se decodifica anteponiéndole el inicial.
 2. El manifiesto guarda el identificador del segmento inicial y, en orden, el identificador y la duración de cada segmento de audio. Las duraciones salen de la lista de reproducción del empaquetador HLS de `ffmpeg`.
-3. Al subir se comprueba que cada segmento se decodifica junto con el inicial. Si alguno falla, la subida se rechaza con `Invalid`.
+3. Al subir, antes de escribir nada, se decodifican todos los segmentos, en bloques de segmentos seguidos y con el inicial delante, que es como los recibe el decodificador al reproducir. Si un bloque da error, o si el audio que sale no dura lo que dice la lista de reproducción (con 20 ms de margen, lo que dura un paquete de Opus), la subida se rechaza con `Invalid`. Los hashes no cubren esto: solo dicen que los bytes no cambiaron, no que sean audio. Se mira la duración porque `ffmpeg` puede saltarse lo que no entiende y terminar sin error. Hay un bloque por núcleo, porque arrancar `ffmpeg` cuesta más que decodificar un segmento: con 10 minutos de audio y 12 núcleos, la comprobación añade 0,4 s a los 4,3 s de recodificar, y con un `ffmpeg` por segmento añadía 2,1 s. Solo el bloque que falla se vuelve a decodificar segmento a segmento, para que el error diga cuál es. **En el prototipo** no se hace esta comprobación: solo se mira que `ffmpeg` termine sin error y produzca al menos un segmento.
 4. **El archivo original se conserva** como un objeto más, sin usarlo para reproducir. Permite volver a recodificar en el futuro, por ejemplo para añadir varias calidades, sin pedir de nuevo el archivo.
 
 Por qué este formato:
@@ -573,7 +573,7 @@ Por qué este formato:
 
 | Tipo | Declaración |
 |---|---|
-| Corrección | Todo segmento de audio confirmado se puede decodificar junto con el segmento inicial de su pista. |
+| Corrección | Todo segmento de audio confirmado se puede decodificar junto con el segmento inicial de su pista. En el prototipo es un supuesto: depende de que `ffmpeg` no se equivoque. |
 | Supuesto | Lo que se reproduce es la versión recodificada, no el archivo subido byte a byte. El original se conserva aparte. |
 
 ---
