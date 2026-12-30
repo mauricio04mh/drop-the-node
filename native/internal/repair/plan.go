@@ -18,6 +18,10 @@ type view struct {
 	// presumed says whether a store that did not answer, and is not lost yet,
 	// still counts as having an object.
 	presumed func(name, id string) bool
+	// overdue says for how long this store has seen that an object it holds
+	// lacks copies: 0 the first time.
+	overdue func(id string) time.Duration
+	relief  time.Duration // how long a holder waits for the one before it
 }
 
 // restoration is an object this store must copy to others.
@@ -26,6 +30,7 @@ type restoration struct {
 	size     int64
 	replicas int // how many there are now
 	targets  []string
+	relieves string // the store that had to do it and has not; empty if this one
 }
 
 type removalReason string
@@ -48,13 +53,19 @@ type removal struct {
 //     order, of the stores that answered and have a copy. Normally one store
 //     repairs each object, without agreeing on it with anybody. If two views
 //     differ and two stores repair it, the result is the same.
+//   - It relieves the holders before it: a store can answer and yet not manage
+//     to copy, because its network is slow. The second holder copies what still
+//     lacks copies after relief, the third after twice that, and so on.
 //   - It removes its own copies, never those of others, and only if every
 //     store answered: a manifest only a silent store has is unknown, and its
 //     audio would look unused.
 //
 // Unused objects are not restored when every store answered. Otherwise each
 // round would bring back, with a new age, what the collection deletes.
-func plan(v view) (restore []restoration, remove []removal) {
+//
+// short are the objects of this store that lack copies, whoever has to make
+// them.
+func plan(v view) (restore []restoration, remove []removal, short []string) {
 	complete := len(v.surveys) == len(v.names)
 	inUse := inUse(v.surveys)
 	has := map[string]map[string]bool{}
@@ -74,7 +85,8 @@ func plan(v view) (restore []restoration, remove []removal) {
 		}
 
 		order := placement.Order(item.ID, v.names)
-		replicas, responsible := 0, ""
+		replicas, holders := 0, 0
+		responsible, turn := "", 0 // the first holder, and how many go before this one
 		var lacking []string
 		for _, name := range order {
 			_, answered := v.surveys[name]
@@ -85,21 +97,28 @@ func plan(v view) (restore []restoration, remove []removal) {
 				}
 			case has[name][item.ID]:
 				replicas++
-				if responsible == "" {
+				if holders == 0 {
 					responsible = name
 				}
+				if name == v.self {
+					turn = holders
+				}
+				holders++
 			default:
 				lacking = append(lacking, name)
 			}
 		}
 
-		if responsible == v.self {
-			targets := lacking // of a tombstone: any one store must show the withdrawal
-			if item.Kind != store.KindTombstone {
-				targets = lacking[:min(len(lacking), max(0, v.replicas-replicas))]
-			}
-			if len(targets) > 0 {
-				restore = append(restore, restoration{item.ID, item.Bytes, replicas, targets})
+		targets := lacking // of a tombstone: any one store must show the withdrawal
+		if item.Kind != store.KindTombstone {
+			targets = lacking[:min(len(lacking), max(0, v.replicas-replicas))]
+		}
+		if len(targets) > 0 {
+			short = append(short, item.ID)
+			if turn == 0 {
+				restore = append(restore, restoration{item.ID, item.Bytes, replicas, targets, ""})
+			} else if v.overdue(item.ID) >= time.Duration(turn)*v.relief {
+				restore = append(restore, restoration{item.ID, item.Bytes, replicas, targets, responsible})
 			}
 		}
 
@@ -111,7 +130,7 @@ func plan(v view) (restore []restoration, remove []removal) {
 	}
 	// What is closest to being lost goes first.
 	slices.SortStableFunc(restore, func(a, b restoration) int { return a.replicas - b.replicas })
-	return restore, remove
+	return restore, remove, short
 }
 
 // inUse are the objects that tracks still in force refer to.

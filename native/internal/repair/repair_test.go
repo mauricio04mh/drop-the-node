@@ -27,6 +27,14 @@ func quick() Config {
 	}
 }
 
+// healthy is for the tests where every store answers: with a long timeout, a
+// busy machine does not make one look silent.
+func healthy() Config {
+	cfg := quick()
+	cfg.Timeout = 10 * time.Second
+	return cfg
+}
+
 type fixture struct {
 	*testcluster.Cluster
 	t   *testing.T
@@ -171,7 +179,7 @@ func TestAStoreThatReturnsGetsWhatItMissed(t *testing.T) {
 
 func TestEachObjectIsCopiedByOneStore(t *testing.T) {
 	t.Parallel()
-	f := setup(t, quick())
+	f := setup(t, healthy())
 	data := objects.EncodeTombstone(objects.Tombstone{Reason: "r", TrackID: ids.Of([]byte("t")), Original: ids.Of([]byte("o"))})
 	id := ids.Of(data)
 	order := placement.Order(id, f.Members.Names())
@@ -191,9 +199,33 @@ func TestEachObjectIsCopiedByOneStore(t *testing.T) {
 	}
 }
 
+// The store that has to make a copy is alive and answers, but its repair never
+// gets to do it, as behind a slow network: another holder does.
+func TestAnotherHolderMakesACopyThatStaysMissing(t *testing.T) {
+	t.Parallel()
+	f := setup(t, healthy())
+	tomb := objects.EncodeTombstone(objects.Tombstone{Reason: "r", TrackID: ids.Of([]byte("t"))})
+	order := placement.Order(ids.Of(tomb), f.Members.Names())
+	id := f.put(tomb, order[0], order[1]) // order[0] runs no repair
+	second := f.repairer(order[1])
+	if r, err := second.Round(t.Context(), "test"); err != nil || r.Copied != 0 {
+		t.Fatalf("it did not wait for its turn: %+v, %v", r, err)
+	}
+	time.Sleep(reliefRounds*f.cfg.Interval + 10*time.Millisecond)
+	if r, err := second.Round(t.Context(), "test"); err != nil || r.Copied != 3 || r.Relieved != 3 {
+		t.Fatalf("it did not help: %+v, %v", r, err)
+	}
+	if got := f.Holders(id); len(got) != 5 {
+		t.Errorf("only in %v", got)
+	}
+	if r, err := second.Round(t.Context(), "test"); err != nil || r.Copied != 0 || len(second.short) != 0 {
+		t.Errorf("it goes on: %+v, %v, %v", r, second.short, err)
+	}
+}
+
 func TestADamagedCopyIsNotSpread(t *testing.T) {
 	t.Parallel()
-	f := setup(t, quick())
+	f := setup(t, healthy())
 	id := f.track()[3]
 	order := placement.Order(id, f.Members.Names())
 	f.Corrupt(order[0], id)
@@ -225,7 +257,7 @@ func deleteCopy(f fixture, name, id string) error {
 
 func TestASaturatedStoreIsAskedAgain(t *testing.T) {
 	t.Parallel()
-	f := setup(t, quick())
+	f := setup(t, healthy())
 	id := f.track()[1]
 	order := placement.Order(id, f.Members.Names())
 	if err := deleteCopy(f, order[1], id); err != nil {
