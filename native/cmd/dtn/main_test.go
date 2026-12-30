@@ -14,6 +14,7 @@ import (
 	"github.com/mauricio04mh/drop-the-node/native/internal/client"
 	"github.com/mauricio04mh/drop-the-node/native/internal/config"
 	"github.com/mauricio04mh/drop-the-node/native/internal/identity"
+	"github.com/mauricio04mh/drop-the-node/native/internal/playback"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcerts"
 	"github.com/mauricio04mh/drop-the-node/native/internal/testcluster"
 )
@@ -163,7 +164,9 @@ func TestExitCodesTellTheErrorsApart(t *testing.T) {
 	w.dtn(2, "search", strings.Repeat("x", 201))
 	w.dtn(3, "play", never, "--headless")
 	w.dtn(2, "play", "nonsense", "--headless")
-	w.dtn(4, "play", never)
+	if !playback.HasSpeakers {
+		w.dtn(4, "play", never) // asks for a sound this build does not have
+	}
 
 	_, errOut := w.dtn(3, "--json", "withdraw", never, "--reason", "x")
 	var e struct{ Error, Message, Op_id string }
