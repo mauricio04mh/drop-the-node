@@ -75,7 +75,7 @@ Cada garantía es de uno de estos tipos: **corrección**, se cumple siempre que 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../architecture-native-dark.png">
-  <img alt="Diagrama de la versión nativa: en una máquina anfitriona, a la izquierda los clientes (orden dtn con ffmpeg y administración) y las herramientas del operador (cluster.sh, dtn-certs, Docker y dtn-faults); a la derecha, dentro de la red dtn-net, cinco nodos, cada uno con su supervisor dtn-node, su almacén dtn-store y su disco. Los clientes abren una conexión con cada almacén, los almacenes forman una malla entre sí, y dos líneas discontinuas marcan los límites de confianza." src="../architecture-native-light.png">
+  <img alt="Diagrama de la versión nativa: en una máquina anfitriona, a la izquierda los clientes (orden dtn, panel web con su navegador y administración, más ffmpeg y la tarjeta de sonido) y las herramientas del operador (cluster.sh, dtn-certs, Docker y dtn-faults); a la derecha, dentro de la red dtn-net, cinco nodos, cada uno con su supervisor dtn-node, su almacén dtn-store y su disco. Los clientes abren una conexión con cada almacén, los almacenes forman una malla entre sí por la que se sondean y se reparan, y dos líneas discontinuas marcan los límites de confianza." src="../architecture-native-light.png">
 </picture>
 
 El diagrama, cómo leerlo y cómo se observó cada proceso y cada conexión con el sistema en marcha están en [architecture-native.md](../architecture-native.md). Aquí se resume.
@@ -104,6 +104,8 @@ Todas las conexiones de red entre procesos del sistema son gRPC sobre TLS mutuo 
 | Almacén | Los otros 4 | Una conexión persistente con cada uno: `ping` de los sondeos, `survey` en cada ronda de reparación y `put` al reponer una réplica. Al arrancar, una conexión breve para comprobar nombre, S y N. |
 | Supervisor | Almacén | Proceso padre e hijo: arranque, espera y relanzamiento. |
 | `dtn` | `ffmpeg` | Al subir, archivos en una carpeta temporal; al reproducir, tuberías. |
+| `dtn` | Tarjeta de sonido | Las muestras ya decodificadas, con PortAudio, dentro del mismo proceso (3.6). |
+| `dtn panel` | Los 5 almacenes | Lo mismo que `dtn`, con una conexión por almacén y por certificado, y `ping` cada 2 s con la vista «Sistema» abierta. |
 | Navegador de la misma máquina | `dtn panel` | HTTP en `127.0.0.1`: la página, las órdenes, el estado de los almacenes y los eventos de la reproducción (G75). |
 | `dtn panel`, si se arranca con `--faults` | `cluster.sh` | Proceso padre e hijo: una orden de fallo cada vez. |
 | `cluster.sh`, `dtn-faults` | Contenedores y su red | Fuera del sistema: `docker kill`/`start`, señales al almacén, `tc netem` y `nft`. |
