@@ -1,0 +1,5 @@
+{"case":"TestUploadBurst","failed":0,"misplaced":0,"ms_max":1831.075,"ms_p50":1800.988,"objects":73,"peak_in_flight":8,"rejected":32,"short_of_replicas":0,"suspects":{},"uploads":8}
+{"case":"TestUploadBurst","failed":0,"misplaced":0,"ms_max":1831.882,"ms_p50":1825.235,"objects":73,"peak_in_flight":8,"rejected":73,"short_of_replicas":0,"suspects":{},"uploads":8}
+{"case":"TestUploadBurst","failed":0,"misplaced":0,"ms_max":1850.635,"ms_p50":1804.132,"objects":73,"peak_in_flight":8,"rejected":73,"short_of_replicas":0,"suspects":{},"uploads":8}
+{"case":"TestUploadBurst","failed":0,"misplaced":0,"ms_max":1801.12,"ms_p50":1785.403,"objects":73,"peak_in_flight":5,"rejected":17,"short_of_replicas":0,"suspects":{},"uploads":8}
+{"case":"TestUploadBurst","failed":0,"misplaced":0,"ms_max":1811.205,"ms_p50":1797.643,"objects":73,"peak_in_flight":7,"rejected":4,"short_of_replicas":0,"suspects":{},"uploads":8}
