@@ -16,6 +16,15 @@ e2e:
 tune:
 	DTN_E2E=1 DTN_TUNE=1 go test -count=1 -v -timeout 180m -run TestTune ./tests
 
+# Many clients, more requests than fit, and operations that contradict each
+# other: one repetition, of about 17 minutes. It adds a line per case to
+# tests/logs/load.jsonl.
+.PHONY: load
+load:
+	mkdir -p tests/logs
+	DTN_E2E=1 DTN_CONFLICT_ROUNDS=40 DTN_RESULTS=logs/load.jsonl go test -count=1 -v -timeout 60m \
+		-run '^(TestLoad|TestOverload|TestUploadBurst|TestConflictingOperations|TestAFullStoreRefusesAtOnce)$$' ./tests
+
 lint:
 	@unformatted="$$(gofmt -l .)"; if [ -n "$$unformatted" ]; then echo "$$unformatted"; exit 1; fi
 	go vet ./...

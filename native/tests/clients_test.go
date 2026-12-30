@@ -42,7 +42,7 @@ func newUser(t *testing.T, who string, history *client.History) user {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &attempts{suspects: map[string]int{}, wrote: make(chan struct{}, 1)}
+	a := &attempts{suspects: map[string]int{}, outcomes: map[string]int{}, wrote: make(chan struct{}, 1)}
 	log := slog.New(a)
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -66,6 +66,7 @@ type attempts struct {
 	extra      int
 	rejections []time.Duration // how long each "saturated" took to arrive
 	suspects   map[string]int  // by reason
+	outcomes   map[string]int  // of every request to read, how it ended
 	wrote      chan struct{}   // a write has just ended
 }
 
@@ -95,6 +96,7 @@ func (a *attempts) Handle(_ context.Context, r slog.Record) error {
 		} else {
 			a.extra++
 		}
+		a.outcomes[v["result"].String()]++
 		if v["result"].String() == "Saturated" {
 			a.rejections = append(a.rejections, time.Duration(v["ms"].Float64()*float64(time.Millisecond)))
 		}

@@ -733,7 +733,7 @@ Cada fragmento tiene N réplicas. Elegir mal significa esperar a un almacén len
 
 **La réplica con menos peticiones en curso de este cliente:** reparte la carga entre las réplicas y evita a la que ya está ocupada. Por sí sola no reacciona antes ante un fallo.
 
-Elegir siempre la primera del orden tiene además un coste de carga: todas las lecturas de una pista muy escuchada van a los mismos almacenes, mientras sus otras réplicas no hacen nada. Con varios clientes escuchando la misma pista se comprobó en el experimento E2.
+Elegir siempre la primera del orden tiene además un coste de carga: todas las lecturas de un segmento muy escuchado van al mismo almacén, mientras sus otras réplicas no hacen nada.
 
 ### Decisión
 

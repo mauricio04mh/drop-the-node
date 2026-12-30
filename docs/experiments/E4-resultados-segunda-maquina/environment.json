@@ -1,0 +1,14 @@
+{
+  "commit": "529c359",
+  "commit_note": "el sistema es el de ese commit; los casos nuevos están en load_test.go. Después de las tres repeticiones se corrigió ahí la cuenta de intentos permitidos (sección 5 del documento)",
+  "cpus": 12,
+  "cpu": "Intel Core i7-1255U",
+  "memory_gb": 14,
+  "platform": "Linux 7.0.0-48-generic x86_64",
+  "docker": "29.9.2",
+  "go": "1.26.8",
+  "ffmpeg": "8.0.1-3ubuntu2",
+  "netem": "sch_netem del núcleo, con cluster.sh netem",
+  "other_load": "unos veinte contenedores ajenos en marcha",
+  "files": {"results.jsonl": "las tres repeticiones de make load, una detrás de otra: 27 líneas cada una"}
+}
