@@ -1,5 +1,6 @@
 # Compiled binaries
 /bin/
+/native/bin/
 
 # Runtime data written by nodes (recreated on every experiment)
 data/

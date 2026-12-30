@@ -20,9 +20,11 @@ Proyecto final de **Sistemas Distribuidos 2026**, Facultad de Matemática y Comp
 - [Decisiones de diseño](docs/decisions.md): cada problema, las soluciones valoradas y la elegida.
 - [Principios](docs/principles.md): las reglas que guían el diseño.
 - [Dependencias del middleware](docs/middleware.md): qué pide el sistema a Ray y qué no.
-- Experimentos: [E1, caída de una fuente](docs/experiments/E1-caida-de-una-fuente.md) y [E2, varios clientes](docs/experiments/E2-varios-clientes.md).
+- Informe de la versión nativa: [servicio y arquitectura](docs/informe/1-servicio-y-arquitectura.md), [una operación y dos fallos](docs/informe/2-operacion-y-fallos.md) y [garantías](docs/informe/anexo-garantias.md).
+- Experimentos del prototipo: [E1, caída de una fuente](docs/experiments/E1-caida-de-una-fuente.md) y [E2, varios clientes](docs/experiments/E2-varios-clientes.md).
+- Experimentos de la versión nativa: [E3, pares de fallos](docs/experiments/E3-pares-de-fallos.md), [E4, carga y conflictos](docs/experiments/E4-carga-y-conflictos.md), [E5, ajuste de plazos](docs/experiments/E5-ajuste-de-plazos.md) y [E6, trazas](docs/experiments/E6-trazas.md).
 - [Panel web](docs/panel.md): cómo usarlo y un recorrido para provocar cada fallo.
-- [Prototipo](prototype/README.md): instalación, uso y pruebas.
+- Instalación, uso y pruebas del [prototipo](prototype/README.md) y de la [versión nativa](native/README.md).
 - [Uso de inteligencia artificial](AI_USE.md).
 
 ## Tema: P10 · Servicio de transmisión multimedia tolerante a fallos
