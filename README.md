@@ -15,7 +15,7 @@ Proyecto final de **Sistemas Distribuidos 2026**, Facultad de Matemática y Comp
 
 ## Documentación
 
-- [Arquitectura](docs/architecture.md): los procesos y cómo se comunican.
+- Arquitectura: los procesos y cómo se comunican, en el [prototipo](docs/architecture.md) y en la [versión nativa](docs/architecture-native.md).
 - [Contrato](docs/contract.md): lo que el sistema promete a quien lo usa.
 - [Decisiones de diseño](docs/decisions.md): cada problema, las soluciones valoradas y la elegida.
 - [Principios](docs/principles.md): las reglas que guían el diseño.
