@@ -17,7 +17,7 @@ cluster=$root/native/deploy/cluster.sh
 audio=${TMPDIR:-/tmp}/dtn-e6-audio
 mkdir -p "$audio"
 
-# El valor de la tarea 19 para la versión nativa. El resto, por defecto.
+# El valor que fija E5 para la versión nativa. El resto, por defecto.
 export DTN_MIN_WRITE_MBPS=2.5
 export DTN_LOG_FILE=$out/dtn.log DTN_HISTORY_FILE=$out/history.jsonl DTN_FAULT_LOG=$out/faults.jsonl
 

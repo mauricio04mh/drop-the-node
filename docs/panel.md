@@ -2,7 +2,7 @@
 
 Cómo se usa el panel y cómo se lee lo que muestra. El porqué de su diseño, lo que garantiza y lo que no, está en `decisions.md` («Cómo se usa el sistema desde un navegador»); esta guía no lo repite.
 
-El panel es la pantalla desde la que se escucha música y se comprueba, provocando a mano los fallos del «Modelo de fallos», que el sistema los tolera como dicen los documentos rectores. El audio suena desde el proceso del panel, por los altavoces del ordenador; la página solo muestra y controla.
+El panel es la pantalla desde la que se escucha música y se comprueba, provocando a mano los fallos del «Modelo de fallos», que el sistema los tolera. El audio suena desde el proceso del panel, por los altavoces del ordenador; la página solo muestra y controla.
 
 ## Arrancarlo
 
@@ -123,6 +123,6 @@ Si algún segmento pendiente tiene sus 3 copias en esos tres, la tira se detiene
 
 ## Si algo no va
 
-- **La página carga pero la biblioteca sale vacía y nada responde.** Algún navegador bloquea las peticiones de la página a `127.0.0.1`; el navegador integrado de la aplicación de Claude es uno de ellos. Usa un navegador normal.
+- **La página carga pero la biblioteca sale vacía y nada responde.** Algún navegador bloquea las peticiones de la página a `127.0.0.1`. Usa un navegador normal.
 - **«No Ray cluster is running» o «the stores are not running».** Falta `ray start --head` o `python -m dtn.admin start`.
 - **Quedó un almacén congelado al cerrar el panel.** `python -m dtn.admin resume store-N` lo reanuda; `python -m dtn.admin stop` también los reanuda antes de pararlos.

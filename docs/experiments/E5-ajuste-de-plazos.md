@@ -2,7 +2,7 @@
 
 Cuatro parámetros de `decisions.md` eran valores de partida o se midieron sin red: `DTN_STORE_LOST_SECONDS`, `DTN_MIN_WRITE_MBPS`, `DTN_HEDGE_MIN_MS` y `DTN_RETRY_BUDGET`. Aquí se mide cada uno en los cinco nodos, con y sin retraso de red.
 
-Las predicciones se escribieron **antes** de medir, en su propio commit. Se conocían ya los resultados de E4.
+Las predicciones se escribieron **antes** de medir. Se conocían ya los resultados de E4.
 
 ## Escenario
 
@@ -19,7 +19,7 @@ Cinco nodos (S = 5, N = 3) con `cluster.sh`. El retraso se añade a todo lo que 
 
 | Medida | Predicción | Por qué |
 |---|---|---|
-| Duplicación al arrancar, sin retraso | Con mínimo 0, más del doble de peticiones de más que con 20. De 20 a 100, casi igual | Un fragmento llega en pocos ms y la ráfaga del arranque lo retrasa a 10–20 ms |
+| Duplicación al arrancar, sin retraso | Con mínimo 0, más del doble de peticiones de más que con 20. De 20 a 100, casi igual | Un segmento llega en pocos ms y la ráfaga del arranque lo retrasa a 10–20 ms |
 | Mínimo de duplicación con 80 ms de retraso | Da igual entre 0 y 50 | El retraso adaptativo parte de la latencia medida, que ya supera los 80 ms |
 | Un almacén lento, sin retraso en los demás | La latencia p99 crece con el mínimo: con 100, unos 80 ms más que con 20 | Es lo que se espera antes de pedir a otro |
 | Presupuesto en sobrecarga | Más presupuesto, más intentos por lectura y menos lecturas servidas; entre 0 y 0,2, poca diferencia | E4: sin límite se sirve un 25–41 % menos |
@@ -33,7 +33,15 @@ Cinco nodos (S = 5, N = 3) con `cluster.sh`. El retraso se añade a todo lo que 
 
 ## Configuración
 
-Los demás parámetros, con el valor por defecto que tenían (`DTN_MIN_WRITE_MBPS=10`). Para repetirlo, desde `native/`:
+Los demás parámetros, con el valor por defecto que tenían (`DTN_MIN_WRITE_MBPS=10`).
+
+- **Cómo se añade el retraso.** El núcleo de la máquina no incluye `netem`, así que un programa retiene los paquetes de cada nodo a su llegada. Retenerlos a la salida no sirve: impide a TCP seguir enviando, y leer 36 KB costaba 7 idas y vueltas en vez de una o dos.
+- **Entre dos nodos el retraso es doble**, porque lo sufren los dos sentidos: 40 y 160 ms por ida y vuelta. Entre un cliente y un nodo es de 20 y 80 ms.
+- **El almacén lento** se vuelve lento después de que los clientes se conecten. Si ya lo era, el cliente lo descarta al conectarse y no hay nada que medir.
+- **TCP.** Todas las medidas usan el control de congestión `cubic`, salvo las de `DTN_STORE_LOST_SECONDS` sin retraso, que usaron `bbr`. Sin retraso no cambia la conclusión, porque el tiempo de copia es de 1–2 s frente a un plazo de 15 a 120.
+- **Tres medidas no tienen predicción previa**, porque se añadieron después: las escrituras grandes a la vez, la reparación de originales de 26 MB según `DTN_MIN_WRITE_MBPS`, y la espera de una subida cuando un almacén se cuelga a mitad de una escritura.
+
+Para repetirlo, desde `native/`:
 
 ```bash
 make tune
@@ -45,27 +53,29 @@ make tune
 
 En `E5-resultados/results.jsonl`, una línea JSON por medida; `environment.json` describe la máquina.
 
-### Cambios tras empezar
-
-- **El retraso.** El núcleo de la máquina no incluye `netem`, así que se sustituyó por un programa que retiene los paquetes. La primera versión los retenía a la salida del nodo, y eso impedía a TCP seguir enviando: leer 36 KB costaba 7 idas y vueltas. Se descartaron esas medidas, y el programa los retiene ahora a la llegada. Con él, leer un fragmento cuesta una o dos idas y vueltas.
-- **Entre dos nodos el retraso es doble**, porque lo sufren los dos sentidos: 40 y 160 ms por ida y vuelta. Entre un cliente y un nodo es de 20 y 80 ms.
-- **El almacén lento** se vuelve lento después de que los clientes se conecten. Si ya lo era, el cliente lo descarta al conectarse y no hay nada que medir.
-- **Se añadieron tres medidas** sin predicción previa: escrituras grandes a la vez, si la reparación llega a copiar un original de 26 MB según `DTN_MIN_WRITE_MBPS`, y cuánto espera una subida si un almacén se cuelga a mitad de una escritura.
-
 ## Resultado observado
 
 ### `DTN_MIN_WRITE_MBPS`
 
 **¿Recupera la reparación las 3 copias?** Se pierde un almacén, y entre lo que hay que copiar están los originales de 26 MB. Tiempo hasta recuperarlas, con `DTN_STORE_LOST_SECONDS=15`; «no» significa que a los 105 s seguían faltando.
 
-| Retraso | 10 MB/s (anterior) | 5 MB/s | 2,5 MB/s | 1 MB/s |
+| Retraso | 10 MB/s | 5 MB/s | 2,5 MB/s | 1 MB/s |
 |---|---|---|---|---|
 | 20 ms | 27 s, 29 s | 31 s | 28 s | 28 s |
 | 80 ms | **no, no, no** | 38 s, **no, no** | 78 s, 44 s, 88 s | 43 s, 74 s, 44 s |
 
 Con 10 MB/s, el plazo para copiar 26 MB es de 4,6 s. Con 160 ms de ida y vuelta no basta: la copia se corta, y la ronda siguiente la empieza de nuevo y la vuelve a cortar.
 
-**Escrituras de un cliente que superan el plazo**, con el mínimo actual de 200 ms y todos los almacenes sanos:
+**Las ejecuciones no copiaron lo mismo.** Hay cuatro originales de 26 MB, y el almacén perdido no siempre guarda los mismos: cuantos más tenía, más difícil es la prueba. Con 80 ms:
+
+| | 10 MB/s | 5 MB/s | 2,5 MB/s | 1 MB/s |
+|---|---|---|---|---|
+| Se recuperaron, con sus originales grandes | ninguna | 1 | 3, 3 y 3 | 2, 3 y 2 |
+| No se recuperaron | las tres | dos, con 4 y 4 | ninguna | ninguna |
+
+Lo que se puede afirmar es que con 10 no se recupera y que con 2,5 se recuperan tres originales. La diferencia entre 5 y 2,5 no es concluyente: las dos que fallaron con 5 tenían un original más. Falta repetirlo con la misma carga en todas.
+
+**Escrituras de un cliente que superan el plazo**, con el plazo mínimo por defecto, de 200 ms y todos los almacenes sanos:
 
 | Retraso | Escrituras | 10 MB/s | 5 MB/s | 2,5 MB/s | 1 MB/s |
 |---|---|---|---|---|---|
@@ -96,16 +106,18 @@ Sin retraso de red. El almacén guarda unos 360 de los 613 objetos.
 |---|---|---|---|---|
 | 15 s | nada que copiar | nada | **copia de más: 92 MB** | 27 s |
 | 30 s | nada | nada | **copia de más: 39 MB** | 42 s |
-| 60 s (actual) | nada | nada | nada | 71 s |
+| 60 s (por defecto) | nada | nada | nada | 71 s |
 | 120 s | nada | nada | nada | 128 s |
 
 Un proceso que muere vuelve en 0,6–0,9 s. Recuperar las 3 copias cuesta el plazo más 8–12 s.
+
+Los MB copiados no dependen del plazo, sino de lo que guardaba el almacén: unos 12 MB de segmentos y manifiestos, más 26 por cada original grande que le tocó. Los 92 MB son tres originales y los 39, uno. Lo que cuenta de esas dos celdas es que se copió sin necesidad, no cuánto.
 
 ### `DTN_HEDGE_MIN_MS`
 
 Un cliente que empieza a leer. Cada celda: peticiones de más por cada 100 lecturas · latencia p99.
 
-| Situación | 0 | 5 | 10 | 20 (actual) | 50 | 100 |
+| Situación | 0 | 5 | 10 | 20 (por defecto) | 50 | 100 |
 |---|---|---|---|---|---|---|
 | Sin retraso | 6 · 16 ms | 5 · 18 | 3 · 14 | 0,5 · 18 | 0 · 18 | 0 · 12 |
 | Sin retraso, un almacén lento | 21 · 23 ms | 14 · 22 | 13 · 23 | 7 · 27 | 7 · 54 | 7 · 104 |
@@ -120,7 +132,7 @@ Con 8 clientes a la vez y sin retraso, la máquina se queda sin CPU y se duplica
 
 Tres repeticiones de cada valor.
 
-| Situación | Medida | 0 | 0,1 | 0,2 (actual) | 0,5 | 1 |
+| Situación | Medida | 0 | 0,1 | 0,2 (por defecto) | 0,5 | 1 |
 |---|---|---|---|---|---|---|
 | Un almacén lento, sin retraso | p99 (ms) | 46 / 46 / 46 | 47 / 45 / 45 | 20 / 21 / 20 | 20 / 20 / 21 | 21 / 20 / 22 |
 | Un almacén lento, 20 ms | p99 (ms) | 85 / 84 / 83 | 84 / 83 / 83 | 78 / 78 / 79 | 49 / 48 / 49 | 49 / 47 / 48 |
@@ -149,16 +161,17 @@ En sobrecarga fallaron 37 lecturas en total, todas con `Unavailable` y repartida
 
 ## Conclusión
 
-- **`DTN_MIN_WRITE_MBPS` baja de 10 a 2,5.** Con nodos lejanos, un original grande no vuelve a tener nunca 3 copias tras perderse un almacén. Con 5 falla dos de cada tres veces. Con 2,5 y con 1 se recupera siempre. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s. Se elige 2,5 y no 1 porque resuelve el fallo sin esperar de más a un almacén que solo va lento.
+- **`DTN_MIN_WRITE_MBPS` baja de 10 a 2,5.** Con 10 y nodos lejanos (80 ms), un original grande no volvió a tener 3 copias en ninguna de las 3 ejecuciones. Con 5, en 1 de 3. Con 2,5 y con 1, en las 3, y también en la única que se hizo con 20 ms. Bajarlo solo alarga la espera cuando un almacén se cuelga a mitad de una escritura grande, y esa espera no pasa de unos 13 s. Se elige 2,5 y no 1 porque recupera las copias sin esperar de más a un almacén que solo va lento.
 - **`DTN_STORE_LOST_SECONDS`: 60 está justificado.** Con 15 o 30, un almacén apagado 40 s hace copiar en vano todo lo que guarda. Con 120 no se evita nada más en estas pruebas, y los objetos pasan el doble de tiempo con una copia menos.
 - **`DTN_HEDGE_MIN_MS`: 20 está justificado.** Por debajo se duplica sin ganar latencia. Por encima, un almacén que se vuelve lento se nota el doble o más. Con retraso de red no influye.
 - **`DTN_RETRY_BUDGET`: 0,2 está justificado.** Con 0,1 o menos, un almacén lento duplica el p99. Con 0,5 mejora 30 ms en un caso, que no se notan con 16 s de búfer.
 - **Las escrituras pequeñas** que superan su plazo no dependen de ninguno de los cuatro valores, sino de `DTN_TIMEOUT_MIN_MS`.
 
-## Incertidumbre
+## Incertidumbre restante
 
 - **Una sola máquina de 2 CPU**, con nodos y clientes juntos. Las medidas con muchos clientes a la vez dependen de ella.
 - **Pocas repeticiones**: una de cada caso de `DTN_STORE_LOST_SECONDS` y tres de la reparación con 80 ms. Los tiempos de recuperación con 80 ms varían del simple al doble, según quepa todo en una ronda de reparación o haga falta otra; no se investigó por qué fallan algunas copias en la primera.
+- **Carga distinta entre valores.** El número de originales grandes que hay que reponer cambia de una ejecución a otra, y con él la dificultad.
 - **Retraso constante y sin pérdidas.** Una red real varía y pierde paquetes, y eso haría más lentas las escrituras grandes.
 - **El original más grande probado en la reparación fue de 26 MB**; se admiten hasta 200 MB.
 - **Cuánto tarda en volver una máquina real** que se reinicia no se midió: se supone que menos de un minuto.
