@@ -43,10 +43,6 @@ def pytest_configure(config):
         "markers",
         "prototype_only(reason): checks that an expected difference is still there (README.md)",
     )
-    config.addinivalue_line(
-        "markers",
-        "known_defect(reason, target=None, strict=True): a defect the battery found and another PR fixes",
-    )
     config.addinivalue_line("markers", "faults: freezes stores; needs the admin tool of the version")
     if config.getoption("--target") is None and not config.getoption("--collect-only"):
         raise pytest.UsageError("choose the version: --target prototype or --target native")
@@ -60,10 +56,6 @@ def pytest_collection_modifyitems(config, items):
             if mark and target != only:
                 reason = mark.args[0] if mark.args else mark.kwargs.get("reason", "")
                 item.add_marker(pytest.mark.skip(reason=f"expected difference, only the {only} version: {reason}"))
-        defect = item.get_closest_marker("known_defect")
-        if defect and defect.kwargs.get("target") in (None, target):
-            reason = defect.args[0] if defect.args else defect.kwargs.get("reason", "")
-            item.add_marker(pytest.mark.xfail(reason=f"known defect: {reason}", strict=defect.kwargs.get("strict", True)))
 
 
 def _native_env(role: str) -> dict[str, str]:

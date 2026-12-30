@@ -10,6 +10,8 @@ Cambios justificados desde entonces: se añaden los permisos y el error `Forbidd
 
 También se añade un segundo alcance de retirada, la de una sola pista (§ 3.4). Lo que ya hacía `withdraw` no cambia y sigue siendo el valor por defecto. Responde a que, sin editar y retirando siempre la grabación, unos metadatos mal escritos no se podían quitar sin prohibir el audio. El prototipo solo retira grabaciones.
 
+Se precisa además qué errores llevan identificador de operación (§ 2.1): los que se producen antes de empezar la operación no lo tienen. No cambia nada de lo prometido. Las dos implementaciones ya lo hacían así, y las pruebas de contrato comunes (`tests/contract/`) mostraron que el texto anterior decía otra cosa.
+
 Notación: **S** almacenes, **N** réplicas de cada objeto, **F** almacenes caídos a la vez. Valores actuales: S = 5, N = 3, F = 2 (ver «Cuántas copias guardar de cada objeto y en cuántos almacenes»).
 
 ---
@@ -69,7 +71,7 @@ Se usan las clases de error del principio P5 de [`principles.md`](principles.md)
 
 `Corrupt` nunca llega a quien usa el sistema: cuando una réplica está dañada, el cliente la descarta y usa otra. Si no queda ninguna réplica válida, la operación termina con `Unavailable`.
 
-Todo error lleva un mensaje legible y el identificador de la operación (§ 2.5).
+Todo error lleva un mensaje legible. Si la operación llegó a empezar, lleva también su identificador (§ 2.5). Un error que se produce antes de que empiece, porque la orden no puede o no debe intentarla, lo da como nulo: un error de configuración, que no haya almacenes en marcha o un papel que no permite la operación. Por eso un `Unavailable` sin identificador nunca deja un resultado incierto (§ 2.2): no se intentó nada.
 
 ### 2.2 Resultado incierto
 

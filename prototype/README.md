@@ -35,6 +35,8 @@ python3 -m pytest -v        # una línea por prueba
 
 Las pruebas de contrato comunes a las dos versiones están en [`tests/contract/`](../tests/contract/README.md), en la raíz del repositorio. Se ejecutan contra el prototipo en marcha, con Python 3.12 y las dependencias de `requirements.txt`.
 
+Las pruebas que usan almacenes de Ray arrancan su propio Ray. Si ya hay uno en marcha en la máquina (por ejemplo, el de `ray start --head` para usar `dtn` o para la batería de contrato), fallan todas al empezar: hay que pararlo antes con `ray stop`.
+
 `tests/test_ray_runtime.py` comprueba los comportamientos de Ray de los que depende el diseño. Por ejemplo, que un actor conserva su estado entre llamadas, que llamar a un actor muerto lanza `ActorDiedError` y que un actor muerto no se reinicia por defecto. 
 
 ## Arrancar los almacenes

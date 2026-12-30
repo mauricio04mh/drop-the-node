@@ -20,6 +20,7 @@ through the Ray cluster running on this machine.
 import argparse
 import json
 import logging
+import os
 import sys
 from collections.abc import Callable, Sequence
 
@@ -234,5 +235,19 @@ def _run(args, as_json: bool, client_factory: ClientFactory, out, err) -> int:
         return _error_exit(exc, as_json, err)
 
 
+def exit_with(code: int) -> None:
+    """End the process with ``code`` and nothing else.
+
+    At exit Ray shuts its worker down, and with calls still pending to a store
+    that does not answer it can abort the process with status 1 after the
+    command already printed its result. The exit code is part of the contract
+    (docs/contract.md § 6), so the command leaves without running that.
+    """
+    logging.shutdown()
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os._exit(code)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    exit_with(main())

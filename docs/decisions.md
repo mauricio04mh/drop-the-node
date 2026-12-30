@@ -1135,7 +1135,7 @@ La biblioteca del cliente es la interfaz para otro programa. Para usar el sistem
 | `dtn play TRACK_ID [--headless]` | Los eventos de la sesión, uno por línea, y un resumen al final. |
 | `dtn withdraw TRACK_ID --reason MOTIVO [--only-track]` | Nada si tiene éxito. |
 
-Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 1 cualquier otro final (una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. Toda orden admite `--json` y `-v`.
+Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es incompleto, que se indica en la salida); 2 `Invalid`; 3 `NotFound`; 4 `Unavailable`; 5 `Conflict`; 6 `Forbidden` (ver «Quién puede hacer qué»); 1 cualquier otro final (un error de configuración, una operación que todavía no existe o un error del propio programa), para que un guion no lo confunda con un resultado del contrato. En `play`, el código dice cómo terminó la sesión: 0 si terminó con `finished`, el de su error si terminó con `failed`, y 130 si se detuvo con Ctrl-C, como cualquier programa interrumpido así. Toda orden admite `--json` y `-v`.
 
 **Registro.** Cada orden añade al archivo `DTN_LOG_FILE` (por defecto `logs/dtn.log`) su configuración al arrancar y cada operación con su `op_id`, que también registran los almacenes. Así se puede seguir una operación por los registros de todos los procesos (principios P6 y P7), y la salida normal queda limpia para los guiones. Con `-v`, el registro sale además por la salida de errores. El panel web escribe en el mismo archivo. Se descartaron tres alternativas: registrar siempre por la terminal, que mezcla el registro con el resultado de cada orden; registrar solo con `-v`, que incumple «la evidencia se produce por defecto» (P7); y el archivo sin `-v`, que obliga a abrir otro terminal para verlo mientras se trabaja. Si el archivo no se puede escribir, la orden avisa y sigue: perder el registro no debe impedir la operación.
 
@@ -1143,6 +1143,8 @@ Códigos de salida: 0 éxito (en las búsquedas, también si el resultado es inc
 
 - **No hay almacenes en marcha:** `Unavailable` (código 4), con el mensaje de qué hay que arrancar. Para quien usa la orden, el sistema no responde, que es lo que significa `Unavailable`. No se intentó nada, así que no hay resultado incierto. En la versión nativa, `search` y `list` son la excepción: que no haya almacenes en marcha y que ninguno sea alcanzable se ven igual desde el cliente, y una búsqueda nunca falla por falta de almacenes, así que responden una lista vacía e incompleta.
 - **Error de configuración** (un valor mal escrito, un S o un N distintos de los de los almacenes, o un certificado que falta o no es válido): código 1, con la variable que falla. No es un resultado del contrato: reintentar no lo arregla, y un guion no debe confundirlo con `Unavailable`.
+
+Ninguno de los dos casos lleva `op_id`: no llegó a empezar ninguna operación, así que no hay nada que seguir en los registros de los almacenes. El `op_id` nulo es también lo que dice que un `Unavailable` no deja un resultado incierto.
 
 **Eventos de una reproducción:** `started` (con el tiempo hasta empezar a sonar), `segment_received` (qué almacén entregó cada segmento y cuánto tardó), `source_switch` (almacén abandonado, almacén nuevo y motivo), `stall_start` y `stall_end` (un corte y su duración), `paused` y `resumed`, `finished`, `failed` y `stopped`. El resumen final da el número de cortes, su duración total, el número de cambios de fuente y los segmentos obtenidos de cada almacén. Son los datos que necesitan los experimentos.
 
@@ -1387,7 +1389,7 @@ El sistema guarda audio con licencia y permite retirarlo, y sus nodos se piden c
 
 Nadie pide a un almacén que borre: cada uno borra solo sus propias copias (ver «Qué se hace con los objetos que nadie usa»), así que esa petición no existe en la red.
 
-Una conexión sin certificado válido se rechaza antes de llegar a ninguna operación. Una petición que el papel no permite se rechaza sin ningún efecto, con `Forbidden`: no es `Invalid`, porque la petición está bien formada, y quien la recibe no debe repetirla con la misma identidad.
+Una conexión sin certificado válido se rechaza antes de llegar a ninguna operación. Una petición que el papel no permite se rechaza sin ningún efecto, con `Forbidden`: no es `Invalid`, porque la petición está bien formada, y quien la recibe no debe repetirla con la misma identidad. La orden `dtn` ya lo comprueba con el papel de su propio certificado antes de empezar, para no recodificar un archivo que ningún almacén aceptaría; ese `Forbidden` no lleva `op_id`, porque no empezó ninguna operación. Los almacenes lo comprueban igualmente, y su rechazo es el que cuenta.
 
 4. **Repeticiones.** TLS impide reenviar tráfico capturado por alguien de fuera. Un cliente autorizado que repite una petición tampoco causa nada nuevo: escribir un objeto es idempotente, porque su identificador es su hash, y una retirada repetida no escribe una segunda lápida (ver «Cómo se retira una pista»).
 5. **Provocar fallos** no es una operación del sistema: se hace desde la máquina que aloja los nodos, deteniendo contenedores o cambiando su red. Quien controla esa máquina lo controla todo.
